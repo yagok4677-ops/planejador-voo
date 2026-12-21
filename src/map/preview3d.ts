@@ -1,0 +1,191 @@
+import mapboxgl from 'mapbox-gl';
+import * as THREE from 'three';
+import type { FlightPath, LngLat } from '../mission/types';
+import type { PreviewBackend, PreviewPlayback } from '../ui/previewControls';
+import { PART_COLORS } from './draw';
+import { groundElevation } from './map';
+import { dronePositionAt, pathDurationSec, previewWarnings, terrainSignature, toWorldPoints, type PreviewWarning } from './previewMath';
+
+/**
+ * Prévia 3D: camada custom three.js (padrão do exemplo oficial Mapbox "Add a 3D model with three.js").
+ * Toda a lógica que dá para ser pura está em previewMath.ts; aqui só o desenho.
+ * Vértices: MercatorCoordinate.fromLngLat([lng, lat], altitude acima do nível do mar), em metros
+ * relativos à origem da cena (1º ponto), coerente com o relevo do Mapbox (exagero 1).
+ */
+
+const LAYER_ID = 'previa-3d';
+const GROUND_LINE_COLOR = 0xffffff;
+const WARNING_COLOR = 0xff2d2d;
+const DRONE_COLOR = 0xffffff;
+const DRONE_MIN_RADIUS_M = 3;
+const WARNING_MIN_RADIUS_M = 2;
+const EARTH_CIRCUMFERENCE_M = 40075016.686;
+
+/** Um renderer por mapa (contexto WebGL do mapa), reaproveitado entre as cenas. */
+const renderers = new WeakMap<mapboxgl.Map, THREE.WebGLRenderer>();
+/** Adição pendente (estilo ainda carregando), para hidePreview cancelar. */
+const pending = new WeakMap<mapboxgl.Map, () => void>();
+
+export interface ShowResult {
+  durationSec: number;
+  warnings: PreviewWarning[];
+  terrainKey: string;
+}
+
+/** Desenha (ou troca) a prévia 3D. Idempotente: chamar de novo substitui a cena anterior. */
+export function showPreview(map: mapboxgl.Map, parts: FlightPath[], takeoff: LngLat, playback: PreviewPlayback): ShowResult {
+  const ground = (p: LngLat): number | null => groundElevation(map, p);
+  const takeoffElev = ground(takeoff);
+  // cota da decolagem desconhecida: desenha a partir de 0 m, e a lista mostra o aviso "relevo não carregado"
+  const points = toWorldPoints(parts, takeoffElev ?? 0);
+  const warnings = previewWarnings(parts, takeoff, ground);
+  const durationSec = pathDurationSec(points, playback.speedMs);
+  const terrainKey = terrainSignature(parts, takeoff, ground);
+
+  hidePreview(map);
+  if (points.length > 0) {
+    const layer = buildLayer(map, parts, points, warnings, takeoffElev ?? 0, ground, playback);
+    const add = (): void => {
+      pending.delete(map);
+      if (!map.getLayer(LAYER_ID)) map.addLayer(layer);
+    };
+    // isStyleLoaded() fica false enquanto há tiles carregando; addLayer só falha se o estilo em si não carregou
+    try {
+      add();
+    } catch {
+      pending.set(map, add);
+      map.once('style.load', add);
+    }
+  }
+  return { durationSec, warnings, terrainKey };
+}
+
+/** Remove a prévia 3D (e libera geometrias/materiais). Idempotente. */
+export function hidePreview(map: mapboxgl.Map): void {
+  const add = pending.get(map);
+  if (add) {
+    map.off('style.load', add);
+    pending.delete(map);
+  }
+  if (map.getLayer(LAYER_ID)) map.removeLayer(LAYER_ID); // chama onRemove → dispose
+}
+
+/** Liga a prévia aos controles (src/ui/previewControls.ts). */
+export function createPreviewBackend(map: mapboxgl.Map): PreviewBackend {
+  return {
+    show: (parts, takeoff, playback) => showPreview(map, parts, takeoff, playback),
+    terrainKey: (parts, takeoff) => terrainSignature(parts, takeoff, (p) => groundElevation(map, p)),
+    hide: () => hidePreview(map),
+    repaint: () => map.triggerRepaint(),
+    setTopView: (top) => map.easeTo({ pitch: top ? 0 : 60, bearing: map.getBearing(), duration: 600 }),
+    onIdle: (cb) => {
+      map.on('idle', cb);
+      return () => map.off('idle', cb);
+    },
+  };
+}
+
+function buildLayer(
+  map: mapboxgl.Map,
+  parts: FlightPath[],
+  points: { pos: LngLat; absAltM: number; part: number; index: number }[],
+  warnings: PreviewWarning[],
+  takeoffElev: number,
+  ground: (p: LngLat) => number | null,
+  playback: PreviewPlayback,
+): mapboxgl.CustomLayerInterface {
+  const origin = mapboxgl.MercatorCoordinate.fromLngLat(points[0].pos, points[0].absAltM);
+  const s = origin.meterInMercatorCoordinateUnits();
+  const local = (pos: LngLat, altM: number): THREE.Vector3 => {
+    const c = mapboxgl.MercatorCoordinate.fromLngLat(pos, altM);
+    return new THREE.Vector3((c.x - origin.x) / s, (c.y - origin.y) / s, ((c.z ?? 0) - (origin.z ?? 0)) / s);
+  };
+  const originMatrix = new THREE.Matrix4().makeTranslation(origin.x, origin.y, origin.z ?? 0).scale(new THREE.Vector3(s, s, s));
+
+  const scene = new THREE.Scene();
+  const camera = new THREE.Camera();
+  const disposables: { dispose(): void }[] = [];
+  const keep = <T extends { dispose(): void }>(x: T): T => {
+    disposables.push(x);
+    return x;
+  };
+  const add = (o: THREE.Object3D): void => {
+    o.frustumCulled = false;
+    scene.add(o);
+  };
+
+  // rota: uma linha por parte, na altura absoluta
+  parts.forEach((_, p) => {
+    const pts = points.filter((x) => x.part === p).map((x) => local(x.pos, x.absAltM));
+    if (pts.length < 2) return;
+    const geo = keep(new THREE.BufferGeometry().setFromPoints(pts));
+    const mat = keep(new THREE.LineBasicMaterial({ color: PART_COLORS[p % PART_COLORS.length] }));
+    add(new THREE.Line(geo, mat));
+  });
+
+  // linhas verticais finas até o chão, em cada ponto
+  const verticals: THREE.Vector3[] = [];
+  for (const x of points) {
+    verticals.push(local(x.pos, x.absAltM), local(x.pos, ground(x.pos) ?? takeoffElev));
+  }
+  add(
+    new THREE.LineSegments(
+      keep(new THREE.BufferGeometry().setFromPoints(verticals)),
+      keep(new THREE.LineBasicMaterial({ color: GROUND_LINE_COLOR, transparent: true, opacity: 0.45 })),
+    ),
+  );
+
+  // pontos com aviso de altura: esferas vermelhas
+  const sphere = keep(new THREE.SphereGeometry(1, 16, 12));
+  const warnMat = keep(new THREE.MeshBasicMaterial({ color: WARNING_COLOR }));
+  const warnMeshes: THREE.Mesh[] = [];
+  for (const w of warnings) {
+    if (w.kind === 'semRelevo') continue;
+    const x = points.find((q) => q.part === w.part && q.index === w.index);
+    if (!x) continue;
+    const mesh = new THREE.Mesh(sphere, warnMat);
+    mesh.position.copy(local(x.pos, x.absAltM));
+    warnMeshes.push(mesh);
+    add(mesh);
+  }
+
+  // drone: esfera clara que percorre a rota
+  const drone = new THREE.Mesh(sphere, keep(new THREE.MeshBasicMaterial({ color: DRONE_COLOR })));
+  add(drone);
+  const track = points.map((x) => ({ pos: x.pos, absAltM: x.absAltM }));
+
+  return {
+    id: LAYER_ID,
+    type: 'custom',
+    renderingMode: '3d',
+    onAdd(_map, gl) {
+      if (!renderers.has(map)) {
+        const r = new THREE.WebGLRenderer({ canvas: map.getCanvas(), context: gl, antialias: true });
+        r.autoClear = false;
+        renderers.set(map, r);
+      }
+    },
+    onRemove() {
+      for (const d of disposables) d.dispose();
+      disposables.length = 0;
+      scene.clear();
+    },
+    render(_gl, matrix) {
+      const renderer = renderers.get(map);
+      if (!renderer) return;
+      // tamanho mínimo na tela: em zoom baixo, 3 m some
+      const mpp = (EARTH_CIRCUMFERENCE_M * Math.cos((map.getCenter().lat * Math.PI) / 180)) / (512 * 2 ** map.getZoom());
+      drone.scale.setScalar(Math.max(DRONE_MIN_RADIUS_M, mpp * 6));
+      const wr = Math.max(WARNING_MIN_RADIUS_M, mpp * 5);
+      for (const m of warnMeshes) m.scale.setScalar(wr);
+
+      const d = dronePositionAt(track, playback.speedMs, playback.timeSec());
+      if (d) drone.position.copy(local(d.pos, d.absAltM));
+
+      camera.projectionMatrix = new THREE.Matrix4().fromArray(matrix).multiply(originMatrix);
+      renderer.resetState();
+      renderer.render(scene, camera);
+      if (playback.isPlaying()) map.triggerRepaint();
+    },
+  };
+}

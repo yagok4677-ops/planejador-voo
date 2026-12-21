@@ -40,3 +40,19 @@ describe('painel inferior do mapa', () => {
     expect(toggle.textContent).toBe(t.esconderPainel);
   });
 });
+
+describe('prévia 3D no painel', () => {
+  it('monta os controles da prévia fora do conteúdo recolhível', () => {
+    const el = document.createElement('div');
+    const store = createMissionStore(newMission('area'));
+    renderPlannerSheet(el, store, {
+      geolocation: null,
+      mountPreview: (box) => {
+        box.className = 'teste-previa';
+      },
+    });
+    const box = el.querySelector('.teste-previa');
+    expect(box).not.toBeNull();
+    expect(el.querySelector('.sheet-conteudo')!.contains(box)).toBe(false);
+  });
+});

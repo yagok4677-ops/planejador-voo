@@ -7,8 +7,13 @@ import { renderWaypointsPanel } from './waypointsPanel';
 
 type SheetTab = 'modo' | 'parametros' | 'numeros';
 
+export interface PlannerSheetDeps extends ParamsPanelDeps {
+  /** Monta os controles da prévia 3D (ficam visíveis mesmo com o painel recolhido). */
+  mountPreview?: (el: HTMLElement) => void;
+}
+
 /** Painel inferior recolhível sobre o mapa: Modo · Parâmetros · Números. */
-export function renderPlannerSheet(container: HTMLElement, store: MissionStore, deps: ParamsPanelDeps = {}): void {
+export function renderPlannerSheet(container: HTMLElement, store: MissionStore, deps: PlannerSheetDeps = {}): void {
   const sheet = document.createElement('div');
   sheet.className = 'sheet';
 
@@ -67,7 +72,10 @@ export function renderPlannerSheet(container: HTMLElement, store: MissionStore, 
   }
   toggle.addEventListener('click', () => setOpen(!open));
 
-  sheet.append(toggle, tabs, content);
+  const preview = document.createElement('div');
+  deps.mountPreview?.(preview);
+
+  sheet.append(toggle, preview, tabs, content);
   container.append(sheet);
   select('modo');
   setOpen(true);

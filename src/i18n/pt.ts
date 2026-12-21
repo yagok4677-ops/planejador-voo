@@ -118,6 +118,25 @@ export const t = {
   confirmarApagar: (nome: string): string => `Apagar a missão "${nome}"? Isso não pode ser desfeito.`,
   missaoImportada: 'Missão importada e aberta.',
   erroSalvar: 'Não foi possível salvar a missão neste aparelho.',
+  // ---- Tarefa 10: prévia 3D ----
+  botaoPrevia3d: 'Prévia 3D',
+  botaoPlay: 'Play',
+  botaoPausa: 'Pausa',
+  rotuloVelocidadePrevia: 'Velocidade da prévia',
+  velocidadeN: (n: number): string => `${n}×`,
+  verDeCima: 'Ver de cima',
+  verEm3d: 'Ver em 3D',
+  rotuloTempoPrevia: 'Tempo da prévia',
+  avisoSemRelevo:
+    'Relevo ainda não carregado em algum ponto: não dá para conferir a altura sobre o terreno. Aproxime o mapa da rota e espere o relevo carregar.',
+  avisoPontoBaixo: (parte: number, ponto: number, m: number): string => `Parte ${parte}, ponto ${ponto}: só ${m} m acima do terreno`,
+  avisoPontoAbaixoTerreno: (parte: number, ponto: number, m: number): string =>
+    `Parte ${parte}, ponto ${ponto}: ${m} m ABAIXO do terreno — o drone bateria aqui`,
+  avisoPontoAlto: (parte: number, ponto: number, m: number, max: number): string =>
+    `Parte ${parte}, ponto ${ponto}: ${m} m acima da decolagem, acima de ${max} m`,
+  avisoPontoAlturaInvalida: (parte: number, ponto: number): string => `Parte ${parte}, ponto ${ponto}: altura inválida`,
+  previaSemMapa: 'O mapa não está disponível. Cole o token do Mapbox em Configurações para ver a prévia 3D.',
+  previaSemDecolagem: 'Marque o ponto de decolagem para ver a prévia 3D.',
 } as const;
 
 /** Lê número digitado em pt-BR: aceita vírgula decimal e ponto como milhar. Inválido => null. */

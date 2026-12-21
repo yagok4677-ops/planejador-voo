@@ -37,3 +37,12 @@ const pad = (n: number): string => String(n).padStart(2, '0');
 /** "21/12/2026 09:05" */
 export const fmtDateTime = (d: Date): string =>
   `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+
+/** Relógio "1:23" (ou "1:02:05" a partir de 1 h). Inválido/negativo → "0:00". */
+export function fmtClock(sec: number): string {
+  const s = ok(sec) && sec > 0 ? Math.floor(sec) : 0;
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const r = pad(s % 60);
+  return h > 0 ? `${h}:${pad(m)}:${r}` : `${m}:${r}`;
+}

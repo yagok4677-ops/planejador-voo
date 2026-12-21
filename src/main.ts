@@ -5,6 +5,7 @@ import { listMissions, saveMission } from './store/db';
 import { startAutosave } from './ui/autosave';
 import { renderMissionsPanel } from './ui/missionsPanel';
 import { renderPlannerSheet } from './ui/plannerSheet';
+import { renderPreviewControls, type PreviewBackend } from './ui/previewControls';
 import { getToken } from './ui/settings';
 import { createShell } from './ui/shell';
 import { createMissionStore, missionAnchor, newMission } from './ui/state';
@@ -19,19 +20,27 @@ async function start(app: HTMLElement): Promise<void> {
     initial = newMission(); // IndexedDB indisponível: segue com missão nova
   }
   const store = createMissionStore(initial);
+  let previewBackend: PreviewBackend | null = null;
 
   const shell = createShell(app, {
     getToken,
     // mapbox-gl e o desenho só são carregados quando há token (import dinâmico)
     createMap: async (el, token) => {
-      const [{ createMap }, { attachDraw }] = await Promise.all([import('./map/map'), import('./map/draw')]);
+      const [{ createMap }, { attachDraw }, { createPreviewBackend }] = await Promise.all([
+        import('./map/map'),
+        import('./map/draw'),
+        import('./map/preview3d'),
+      ]);
       const map = createMap(el, token, missionAnchor(store.get()));
       attachDraw(map, store);
+      previewBackend = createPreviewBackend(map);
       return map;
     },
   });
 
-  renderPlannerSheet(shell.panel('mapa'), store);
+  renderPlannerSheet(shell.panel('mapa'), store, {
+    mountPreview: (el) => renderPreviewControls(el, store, { getBackend: () => previewBackend }),
+  });
   const missions = renderMissionsPanel(shell.panel('missoes'), store, { onOpen: () => shell.select('mapa') });
   void missions.refresh();
 

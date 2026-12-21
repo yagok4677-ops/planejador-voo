@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { fmtArea, fmtGsd, fmtInput, fmtInt, fmtLength, fmtMinutes } from '../../src/ui/format';
+import { fmtArea, fmtClock, fmtGsd, fmtInput, fmtInt, fmtLength, fmtMinutes } from '../../src/ui/format';
 
 describe('formatação pt-BR', () => {
   test('GSD com 2 casas', () => {
@@ -33,5 +33,17 @@ describe('formatação pt-BR', () => {
     expect(fmtInput(1200)).toBe('1200');
     expect(fmtInput(-60)).toBe('-60');
     expect(fmtInput(0.123456)).toBe('0,123456');
+  });
+});
+
+describe('fmtClock', () => {
+  test('m:ss, h:mm:ss acima de 1 h, inválido → 0:00', () => {
+    expect(fmtClock(83)).toBe('1:23');
+    expect(fmtClock(250)).toBe('4:10');
+    expect(fmtClock(0)).toBe('0:00');
+    expect(fmtClock(59.9)).toBe('0:59');
+    expect(fmtClock(3725)).toBe('1:02:05');
+    expect(fmtClock(NaN)).toBe('0:00');
+    expect(fmtClock(-5)).toBe('0:00');
   });
 });

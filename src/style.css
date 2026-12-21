@@ -88,3 +88,18 @@ li.missao .acoes { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 .marcador { cursor: grab; font-weight: 700; color: #111; border: 2px solid #111; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.6); }
 .marcador.decolagem { background: var(--ok); padding: 0 12px; border-radius: 8px; min-width: 44px; min-height: 44px; display: flex; align-items: center; justify-content: center; }
 .marcador.ponto, .marcador.centro { background: var(--accent); width: 44px; height: 44px; border-radius: 50%; display: flex; align-items: center; justify-content: center; }
+
+/* ---------- Tarefa 10: prévia 3D ---------- */
+.previa { padding: 0 10px 8px; }
+.previa-toggle { width: 100%; font-weight: 600; }
+.previa-toggle[aria-pressed="true"] { background: var(--accent); color: #111; border-color: var(--accent); }
+.previa-painel { margin-top: 8px; }
+.previa-erro { margin: 4px 0; }
+.previa-avisos ul { margin: 0 0 8px; padding-left: 20px; max-height: 7.5em; overflow-y: auto; color: var(--danger); font-weight: 700; }
+.previa-avisos ul:empty { display: none; }
+.previa-controles { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.previa-controles > button { min-height: 44px; }
+.previa-velocidades { display: flex; gap: 4px; }
+.previa-velocidades button { padding: 0 10px; }
+.previa-velocidades button[aria-pressed="true"] { background: var(--accent); color: #111; border-color: var(--accent); }
+.previa-tempo { margin-left: auto; font-variant-numeric: tabular-nums; font-weight: 700; }
