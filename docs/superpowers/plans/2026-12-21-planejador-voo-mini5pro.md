@@ -88,7 +88,7 @@ type BuildResult = { ok: true; path: FlightPath } | { ok: false; error: string }
 
 ---
 
-### Tarefa 1: Projeto base, textos em português e perfil do drone
+### Task 1: Projeto base, textos em português e perfil do drone
 
 **Files:**
 - Create: `package.json`, `vite.config.ts`, `tsconfig.json`, `index.html`, `src/main.ts`, `src/i18n/pt.ts`, `src/drone/mini5pro.ts`, `.gitignore`
@@ -110,7 +110,7 @@ test('perfil', () => { expect(MINI5PRO.maxAltitudeM).toBe(120); expect(MINI5PRO.
 - [ ] **Step 5:** `npx vitest run` → PASS. `npm run build` → sem erro.
 - [ ] **Step 6:** Commit `"projeto base, textos pt e perfil Mini 5 Pro"`.
 
-### Tarefa 2: Cálculos de fotogrametria
+### Task 2: Cálculos de fotogrametria
 
 **Files:** Create `src/calc/photogrammetry.ts`; Test `tests/calc/photogrammetry.test.ts`
 
@@ -128,7 +128,7 @@ test('sobreposição fora de 0–95% lança erro', () => expect(() => lineSpacin
 ```
 - [ ] **Step 2:** Rodar → FAIL. **Step 3:** Implementar (GSD = sensorW·h / (focal·imageW) ×100). **Step 4:** Rodar → PASS. **Step 5:** Commit.
 
-### Tarefa 3: Modelo de missão e modo Área / Grade dupla
+### Task 3: Modelo de missão e modo Área / Grade dupla
 
 **Files:** Create `src/mission/types.ts`, `src/mission/area.ts`; Test `tests/mission/area.test.ts`
 
@@ -151,7 +151,7 @@ test('polígono menor que uma foto', () => expect(buildArea(quadradoDeLado(5, [-
 ```
 - [ ] **Step 2:** FAIL. **Step 3:** Implementar. **Step 4:** PASS. **Step 5:** Commit.
 
-### Tarefa 4: Modo Órbita e Waypoints livre
+### Task 4: Modo Órbita e Waypoints livre
 
 **Files:** Create `src/mission/orbit.ts`, `src/mission/waypoints.ts`; Test `tests/mission/orbit.test.ts`, `tests/mission/waypoints.test.ts`
 
@@ -170,7 +170,7 @@ test('ações preservadas', () => { const r = buildWaypoints([{ pos: c, altitude
 ```
 - [ ] **Step 2:** FAIL. **Step 3:** Implementar. **Step 4:** PASS. **Step 5:** Commit.
 
-### Tarefa 5: Montagem, estatísticas e divisão em partes
+### Task 5: Montagem, estatísticas e divisão em partes
 
 **Files:** Create `src/mission/build.ts`, `src/mission/stats.ts`, `src/mission/split.ts`; Tests correspondentes.
 
@@ -190,7 +190,7 @@ test('velocidade acima de 10 m/s → erro pt', () => expect(buildMission({ ...m,
 ```
 - [ ] **Step 2:** FAIL. **Step 3:** Implementar. **Step 4:** PASS. **Step 5:** Commit.
 
-### Tarefa 6: Avisos de altura
+### Task 6: Avisos de altura
 
 **Files:** Create `src/mission/safety.ts`; Test `tests/mission/safety.test.ts`
 
@@ -207,7 +207,7 @@ test('cota indisponível → ignora AGL', () => {});
 ```
 - [ ] **Step 2:** FAIL. **Step 3:** Implementar. **Step 4:** PASS. **Step 5:** Commit.
 
-### Tarefa 7: Salvar, abrir, exportar e importar missões
+### Task 7: Salvar, abrir, exportar e importar missões
 
 **Files:** Create `src/store/db.ts`; Test `tests/store/db.test.ts` (com `fake-indexeddb/auto`)
 
@@ -217,7 +217,7 @@ test('cota indisponível → ignora AGL', () => {});
 - [ ] **Step 1: Testes**: salvar→listar devolve igual; exportar→importar devolve missão equivalente com id diferente; JSON quebrado → `{ ok:false, error: t.erroArquivoInvalido }`; `version: 99` → `t.erroVersaoDesconhecida`; após import com erro, `listMissions()` continua com o mesmo conteúdo.
 - [ ] **Step 2:** FAIL. **Step 3:** Implementar com `idb-keyval`. **Step 4:** PASS. **Step 5:** Commit.
 
-### Tarefa 8: Mapa, Configurações e token Mapbox
+### Task 8: Mapa, Configurações e token Mapbox
 
 **Files:** Create `src/map/map.ts`, `src/ui/settings.ts`, `src/ui/shell.ts`; Modify `src/main.ts`; Test `tests/ui/settings.test.ts` (jsdom)
 
@@ -227,7 +227,7 @@ test('cota indisponível → ignora AGL', () => {});
 - [ ] **Step 1: Testes**: sem token → shell abre na aba Configurações com `t.avisoSemToken`; token `sk.xxx` → recusado com `t.erroTokenFormato`; abas Missões e Exportar funcionam sem mapa. Falha de carga do mapa (evento `error` 401) → mensagem `t.erroTokenInvalido` e volta para Configurações.
 - [ ] **Step 2:** FAIL. **Step 3:** Implementar; Configurações inclui passo a passo em português para criar a conta grátis no Mapbox, criar token público restrito à URL do app e ligar alerta de uso. **Step 4:** PASS. **Step 5:** Verificação manual: `npm run dev`, colar token real, ver satélite e relevo ao inclinar (Ctrl+arrastar). **Step 6:** Commit.
 
-### Tarefa 9: Desenho, parâmetros e números ao vivo
+### Task 9: Desenho, parâmetros e números ao vivo
 
 **Files:** Create `src/map/draw.ts`, `src/ui/modePanel.ts`, `src/ui/paramsPanel.ts`, `src/ui/statsPanel.ts`, `src/ui/missionsPanel.ts`; Tests `tests/ui/paramsPanel.test.ts`, `tests/ui/statsPanel.test.ts`
 
@@ -240,7 +240,7 @@ Painel de números mostra: GSD (cm/px, 2 casas), área (ha se ≥ 1 ha, senão m
 - [ ] **Step 1: Testes**: digitar "3,5" na velocidade → `params.speedMs === 3.5`; digitar "abc" → valor anterior mantido e campo com classe `invalido`; trocar modo para gradeDupla aplica gimbal −60°; números do quadrado de 100 m batem com a Tarefa 5; área de 25.000 m² mostra "2,50 ha".
 - [ ] **Step 2:** FAIL. **Step 3:** Implementar; botões grandes (≥ 44 px), tema escuro com acento âmbar. Painel Waypoints: lista de pontos com altura e ações (adicionar/remover). Painel Missões: lista, abrir, renomear, apagar, exportar/importar `.json`. Salvamento automático 1 s após cada mudança. **Step 4:** PASS. **Step 5:** Verificação manual no iPhone (Safari) e no computador: desenhar área, ver números mudarem ao mexer na altura. **Step 6:** Commit.
 
-### Tarefa 10: Prévia 3D
+### Task 10: Prévia 3D
 
 **Files:** Create `src/map/preview3d.ts`, `src/ui/previewControls.ts`; Test `tests/map/preview3d.test.ts`
 
@@ -253,7 +253,7 @@ Desenho: custom layer three.js (padrão do exemplo oficial Mapbox "Add a 3D mode
 - [ ] **Step 1: Testes**: `toWorldPoints` soma cota da decolagem; partes numeradas em ordem; posição do drone em `t` (função `dronePositionAt(points, speedMs, tSec)`) interpola corretamente no meio de um trecho.
 - [ ] **Step 2:** FAIL. **Step 3:** Implementar. **Step 4:** PASS. **Step 5:** Verificação manual: missão numa área com morro, ver rota acima do relevo e aviso vermelho onde fica baixa. **Step 6:** Commit.
 
-### Tarefa 11: Instalável no iPhone (PWA)
+### Task 11: Instalável no iPhone (PWA)
 
 **Files:** Modify `vite.config.ts`; Create `public/icons/*` (192, 512, apple-touch 180), `src/ui/installHint.ts`
 
@@ -262,7 +262,7 @@ Desenho: custom layer three.js (padrão do exemplo oficial Mapbox "Add a 3D mode
 - [ ] **Step 3:** Verificação: `npm run build && npx vite preview`; Lighthouse PWA instalável; com rede desligada o app abre, lista missões, mostra números e exporta (mapa fica indisponível com aviso `t.avisoSemInternet`).
 - [ ] **Step 4:** Commit.
 
-### Tarefa 12: Exportar KMZ para o DJI Fly — **BLOQUEADA até receber o KMZ modelo**
+### Task 12: Exportar KMZ para o DJI Fly — **BLOQUEADA até receber o KMZ modelo**
 
 **Files:** Create `src/export/wpml.ts`, `src/ui/exportPanel.ts`, `tests/fixtures/dji-fly-mini5pro.kmz`; Test `tests/export/wpml.test.ts`
 
@@ -276,7 +276,7 @@ Desenho: custom layer three.js (padrão do exemplo oficial Mapbox "Add a 3D mode
 - [ ] **Step 1: Testes**: ida-e-volta `parseKmz(await buildKmz(x))` ≈ `x` para os 4 modos (sem diferenças); um KMZ adulterado (altura trocada) gera diferença e bloqueia; KMZ gerado contém os mesmos arquivos e os mesmos enums do modelo; nº de `<Placemark>` = nº de pontos; altitude e velocidade corretas; ação `foto` vira `takePhoto`; `photoIntervalM` vira o gatilho por distância do modelo (ou fotos por ponto, se o DJI Fly não aceitar); `kmzFileName('ABC-123', 'Lote 4', 1, 1) === 'ABC-123.kmz'`.
 - [ ] **Step 2:** FAIL. **Step 3:** Implementar. Painel Exportar: uma linha por parte com campo "Código do arquivo do DJI Fly" + botão "Baixar .kmz"; bloqueio se houver `abaixoMin` (libera só com confirmação por ponto); **checklist pré-voo** obrigatório antes do primeiro download do dia (bateria carregada, hélices, local aberto, Ponto de Retorno atualizado, altura de Retorno acima dos obstáculos, rota conferida no mapa do DJI Fly, dedo pronto no botão Pausa); guia em português com os 4 passos do projeto e o alerta de que atualização do DJI Fly pode quebrar o método. **Step 4:** PASS. **Step 5:** Commit.
 
-### Tarefa 13: Publicação e escada de testes de voo
+### Task 13: Publicação e escada de testes de voo
 
 Regra: **só sobe um degrau depois que o anterior deu certo.** Qualquer diferença entre o que o DJI Fly mostra/voa e a prévia → para, corrige, volta ao degrau 1.
 
