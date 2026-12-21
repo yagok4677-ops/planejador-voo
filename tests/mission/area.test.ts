@@ -22,6 +22,14 @@ describe('defaultParams', () => {
   test('grade dupla usa gimbal -60', () => {
     expect(defaultParams('gradeDupla')).toEqual({ ...defaultParams('area'), gimbalPitchDeg: -60 });
   });
+  test('órbita', () =>
+    expect(defaultParams('orbita')).toEqual({
+      altitudeM: 40, frontOverlapPct: 83, sideOverlapPct: 75, angleDeg: 0, gimbalPitchDeg: -30, speedMs: 3, marginM: 0,
+    }));
+  test('waypoints', () =>
+    expect(defaultParams('waypoints')).toEqual({
+      altitudeM: 48, frontOverlapPct: 83, sideOverlapPct: 75, angleDeg: 0, gimbalPitchDeg: -90, speedMs: 5, marginM: 0,
+    }));
 });
 
 describe('buildArea', () => {

@@ -6,6 +6,14 @@ export const t = {
   erroPoligonoAutoIntersectado: 'A área não pode ter linhas que se cruzam. Ajuste os pontos.',
   erroPoligonoPequeno: 'A área é menor que uma foto nessa altura. Desenhe uma área maior ou reduza a altura.',
   erroParametrosInvalidos: 'Parâmetros de voo inválidos. Confira a margem e o ângulo.',
+  erroSemPontos: 'Marque pelo menos 2 pontos no mapa para formar a rota.',
+  erroRaioOrbita: 'O raio da órbita deve ser de pelo menos 5 m.',
+  erroPontosOrbita: 'A órbita precisa de pelo menos 3 pontos por volta (número inteiro).',
+  erroAltitudePonto: 'A altura de cada ponto deve ser maior que zero.',
+  erroAcaoInvalida: 'Uma das ações dos pontos é inválida.',
+  erroAcaoInvalidaNoPonto: (n: number): string =>
+    `Ação inválida no ponto ${n}. Giro: número em graus; câmera: de −90° a 0°; espera: de 0 a 300 s.`,
+  erroPosicaoInvalida: 'A posição de um dos pontos é inválida.',
 } as const;
 
 /** Lê número digitado em pt-BR: aceita vírgula decimal e ponto como milhar. Inválido => null. */

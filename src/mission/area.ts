@@ -7,13 +7,14 @@ const R = 6371008.8;
 const RAD = Math.PI / 180;
 
 export function defaultParams(mode: MissionMode): MissionParams {
+  const gimbalPitchDeg = mode === 'gradeDupla' ? -60 : mode === 'orbita' ? -30 : -90;
   return {
-    altitudeM: 48,
+    altitudeM: mode === 'orbita' ? 40 : 48,
     frontOverlapPct: 83,
     sideOverlapPct: 75,
     angleDeg: 0,
-    gimbalPitchDeg: mode === 'gradeDupla' ? -60 : -90,
-    speedMs: 5,
+    gimbalPitchDeg,
+    speedMs: mode === 'orbita' ? 3 : 5,
     marginM: 0,
   };
 }
