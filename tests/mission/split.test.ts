@@ -2,6 +2,7 @@ import { describe, expect, test } from 'vitest';
 import { splitPath } from '../../src/mission/split';
 import { partMinutes } from '../../src/mission/stats';
 import { defaultParams } from '../../src/mission/area';
+import { distM } from '../helpers/geo';
 import type { FlightPath, FlightPoint, LngLat } from '../../src/mission/types';
 
 const c: LngLat = [-44.2, -2.55];
@@ -86,5 +87,39 @@ describe('splitPath', () => {
     splitPath(orig, p);
     expect(JSON.stringify(orig)).toBe(snap);
   });
-  void cam;
+  test('cópia de fronteira mantém pos/altura/heading/gimbal mas sem ações', () => {
+    const path: FlightPath = {
+      points: [pt(0), pt(100, [{ type: 'foto' }, { type: 'esperar', value: 5 }]), pt(200), pt(300)],
+      photoIntervalM: null,
+    };
+    const parts = splitPath(path, p, { batteryMinutes: 20, maxWaypoints: 2 });
+    expect(parts.length).toBeGreaterThan(1);
+    const lastOfFirst = parts[0].points[parts[0].points.length - 1];
+    const dup = parts[1].points[0];
+    expect(dup.actions).toEqual([]);
+    expect({ ...dup, actions: [] }).toEqual({ ...lastOfFirst, actions: [] });
+    // a foto/espera original continua só na parte anterior
+    expect(parts[0].points[1].actions).toHaveLength(2);
+  });
+  test('concatenar partes preserva ações originais (fronteira sem ações descartada)', () => {
+    const path: FlightPath = { points: [pt(0, [{ type: 'foto' }]), pt(1, [{ type: 'foto' }]), pt(2, [{ type: 'foto' }]), pt(3, [{ type: 'foto' }]), pt(4)], photoIntervalM: null };
+    const parts = splitPath(path, p, { batteryMinutes: 20, maxWaypoints: 2 });
+    const joined = parts.flatMap((x, i) => (i === 0 ? x.points : x.points.slice(1)));
+    expect(joined).toEqual(path.points);
+  });
+  test('decolagem: cabe sem trechos, não cabe com trechos longos → 2 partes', () => {
+    const path = line(11, 100); // 1000 m = 3,33 min
+    const lim = { batteryMinutes: 5, maxWaypoints: 200 };
+    expect(splitPath(path, p, lim)).toHaveLength(1);
+    const far: LngLat = [c[0] + 0.0, c[1] + 300 / 110574]; // ~300 m ao norte
+    const parts = splitPath(path, p, lim, far);
+    expect(parts.length).toBe(2);
+    for (const part of parts) {
+      const legs = distM(far, part.points[0].pos) + distM(part.points[part.points.length - 1].pos, far);
+      expect(partMinutes(part, p) + legs / p.speedMs / 60).toBeLessThanOrEqual(5 + 1e-9);
+    }
+  });
+  test('decolagem null mantém o comportamento anterior', () => {
+    expect(splitPath(line(91, 100), p, cam, null)).toHaveLength(2);
+  });
 });
