@@ -1,0 +1,74 @@
+import { t } from '../i18n/pt';
+import { renderModePanel } from './modePanel';
+import { renderParamsPanel, type ParamsPanelDeps } from './paramsPanel';
+import type { MissionStore } from './state';
+import { renderStatsPanel } from './statsPanel';
+import { renderWaypointsPanel } from './waypointsPanel';
+
+type SheetTab = 'modo' | 'parametros' | 'numeros';
+
+/** Painel inferior recolhível sobre o mapa: Modo · Parâmetros · Números. */
+export function renderPlannerSheet(container: HTMLElement, store: MissionStore, deps: ParamsPanelDeps = {}): void {
+  const sheet = document.createElement('div');
+  sheet.className = 'sheet';
+
+  const toggle = document.createElement('button');
+  toggle.type = 'button';
+  toggle.className = 'alca';
+  const tabs = document.createElement('div');
+  tabs.className = 'sheet-abas';
+  tabs.setAttribute('role', 'tablist');
+  const content = document.createElement('div');
+  content.className = 'sheet-conteudo';
+
+  const defs: { name: SheetTab; label: string }[] = [
+    { name: 'modo', label: t.abaModo },
+    { name: 'parametros', label: t.abaParametros },
+    { name: 'numeros', label: t.abaNumeros },
+  ];
+  const bodies = new Map<SheetTab, HTMLElement>();
+  const buttons = new Map<SheetTab, HTMLButtonElement>();
+  for (const { name, label } of defs) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.dataset.sheetTab = name;
+    b.setAttribute('role', 'tab');
+    b.textContent = label;
+    b.addEventListener('click', () => {
+      select(name);
+      setOpen(true);
+    });
+    tabs.append(b);
+    buttons.set(name, b);
+    const body = document.createElement('div');
+    body.dataset.sheetBody = name;
+    content.append(body);
+    bodies.set(name, body);
+  }
+
+  renderModePanel(bodies.get('modo')!, store);
+  const params = document.createElement('div');
+  const wps = document.createElement('div');
+  bodies.get('parametros')!.append(params, wps);
+  renderParamsPanel(params, store, deps);
+  renderWaypointsPanel(wps, store);
+  renderStatsPanel(bodies.get('numeros')!, store);
+
+  function select(name: SheetTab): void {
+    for (const [n, b] of bodies) b.hidden = n !== name;
+    for (const [n, b] of buttons) b.setAttribute('aria-selected', String(n === name));
+  }
+  let open = true;
+  function setOpen(v: boolean): void {
+    open = v;
+    sheet.classList.toggle('recolhido', !open);
+    toggle.setAttribute('aria-expanded', String(open));
+    toggle.textContent = open ? t.esconderPainel : t.mostrarPainel;
+  }
+  toggle.addEventListener('click', () => setOpen(!open));
+
+  sheet.append(toggle, tabs, content);
+  container.append(sheet);
+  select('modo');
+  setOpen(true);
+}

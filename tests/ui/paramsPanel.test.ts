@@ -1,0 +1,167 @@
+// @vitest-environment jsdom
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { renderParamsPanel } from '../../src/ui/paramsPanel';
+import { createMissionStore, newMission, type MissionStore } from '../../src/ui/state';
+import { t } from '../../src/i18n/pt';
+
+let el: HTMLElement;
+let store: MissionStore;
+const field = (name: string) => el.querySelector(`input[data-field="${name}"]`) as HTMLInputElement;
+const type = (name: string, value: string) => {
+  const i = field(name);
+  i.value = value;
+  i.dispatchEvent(new Event('input', { bubbles: true }));
+  return i;
+};
+
+beforeEach(() => {
+  el = document.createElement('div');
+  document.body.append(el);
+  store = createMissionStore(newMission('area'));
+});
+
+describe('painel de parâmetros', () => {
+  it('mostra rótulos com unidade e os valores atuais com vírgula', () => {
+    store.update((m) => ({ ...m, params: { ...m.params, speedMs: 4.5 } }));
+    renderParamsPanel(el, store);
+    for (const l of [t.campoAltura, t.campoSobreposicaoFrontal, t.campoSobreposicaoLateral, t.campoAngulo, t.campoCamera, t.campoVelocidade, t.campoMargem]) {
+      expect(el.textContent).toContain(l);
+    }
+    expect(field('speedMs').value).toBe('4,5');
+    expect(field('altitudeM').value).toBe('48');
+    expect(field('altitudeM').inputMode).toBe('decimal');
+  });
+
+  it('digitar "3,5" na velocidade → params.speedMs === 3.5', () => {
+    renderParamsPanel(el, store);
+    const i = type('speedMs', '3,5');
+    expect(store.get().params.speedMs).toBe(3.5);
+    expect(i.classList.contains('invalido')).toBe(false);
+  });
+
+  it('digitar "abc" mantém o valor anterior e marca o campo com a classe invalido', () => {
+    renderParamsPanel(el, store);
+    type('speedMs', '3,5');
+    const i = type('speedMs', 'abc');
+    expect(store.get().params.speedMs).toBe(3.5);
+    expect(i.classList.contains('invalido')).toBe(true);
+    expect(i.getAttribute('aria-invalid')).toBe('true');
+    type('speedMs', '4');
+    expect(i.classList.contains('invalido')).toBe(false);
+    expect(store.get().params.speedMs).toBe(4);
+  });
+
+  it('recusa velocidade acima de 10 m/s e fora das faixas', () => {
+    renderParamsPanel(el, store);
+    const cases: [string, string][] = [
+      ['speedMs', '10,5'], ['speedMs', '0,4'], ['altitudeM', '4'], ['altitudeM', '501'],
+      ['frontOverlapPct', '96'], ['sideOverlapPct', '-1'], ['angleDeg', '360'], ['gimbalPitchDeg', '10'],
+      ['gimbalPitchDeg', '-91'], ['marginM', '201'],
+    ];
+    const before = store.get().params;
+    for (const [f, v] of cases) expect(type(f, v).classList.contains('invalido'), `${f}=${v}`).toBe(true);
+    expect(store.get().params).toEqual(before);
+    type('speedMs', '10');
+    expect(store.get().params.speedMs).toBe(10);
+  });
+
+  it('aceita os limites e atualiza cada parâmetro', () => {
+    renderParamsPanel(el, store);
+    type('altitudeM', '60');
+    type('frontOverlapPct', '80');
+    type('sideOverlapPct', '70,5');
+    type('angleDeg', '45');
+    type('gimbalPitchDeg', '-45');
+    type('marginM', '10');
+    expect(store.get().params).toMatchObject({ altitudeM: 60, frontOverlapPct: 80, sideOverlapPct: 70.5, angleDeg: 45, gimbalPitchDeg: -45, marginM: 10 });
+  });
+
+  it('altura acima de 120 m mostra aviso âmbar; abaixo some', () => {
+    renderParamsPanel(el, store);
+    const warn = el.querySelector('.aviso') as HTMLElement;
+    expect(warn.hidden).toBe(true);
+    type('altitudeM', '130');
+    expect(store.get().params.altitudeM).toBe(130);
+    expect(warn.hidden).toBe(false);
+    expect(warn.textContent).toBe(t.avisoAcima120);
+    type('altitudeM', '120');
+    expect(warn.hidden).toBe(true);
+  });
+
+  it('atualiza os campos quando a missão muda por fora (sem mexer no campo em edição)', () => {
+    renderParamsPanel(el, store);
+    const other = newMission('area');
+    other.params.altitudeM = 70;
+    store.replace(other);
+    expect(field('altitudeM').value).toBe('70');
+    field('speedMs').focus();
+    field('speedMs').value = '3,';
+    store.update((m) => ({ ...m, params: { ...m.params, altitudeM: 80 } }));
+    expect(field('speedMs').value).toBe('3,');
+    expect(field('altitudeM').value).toBe('80');
+  });
+
+  it('ao sair do campo inválido volta ao valor guardado', () => {
+    renderParamsPanel(el, store);
+    const i = type('speedMs', 'abc');
+    i.dispatchEvent(new Event('blur'));
+    expect(i.value).toBe('5');
+    expect(i.classList.contains('invalido')).toBe(false);
+  });
+
+  it('órbita: campos de raio, pontos e anéis extras; desativados sem centro', () => {
+    store.replace(newMission('orbita'));
+    renderParamsPanel(el, store);
+    expect(field('radiusM').disabled).toBe(true);
+    expect(el.textContent).toContain(t.dicaOrbitaSemCentro);
+    expect(field('frontOverlapPct').closest('label')!.hidden).toBe(true);
+    store.update((m) => ({ ...m, orbit: { center: [-44.2, -2.55], radiusM: 30, points: 24, extraRingAltitudesM: [] } }));
+    expect(field('radiusM').disabled).toBe(false);
+    type('radiusM', '55,5');
+    type('points', '12');
+    type('extraRingAltitudesM', '60; 80,5');
+    expect(store.get().orbit).toMatchObject({ radiusM: 55.5, points: 12, extraRingAltitudesM: [60, 80.5] });
+    expect(type('radiusM', '4').classList.contains('invalido')).toBe(true);
+    expect(type('radiusM', '2001').classList.contains('invalido')).toBe(true);
+    expect(type('points', '2').classList.contains('invalido')).toBe(true);
+    expect(type('points', '361').classList.contains('invalido')).toBe(true);
+    expect(type('points', '12,5').classList.contains('invalido')).toBe(true);
+    expect(type('extraRingAltitudesM', '60; abc').classList.contains('invalido')).toBe(true);
+    expect(store.get().orbit).toMatchObject({ radiusM: 55.5, points: 12, extraRingAltitudesM: [60, 80.5] });
+    type('extraRingAltitudesM', '');
+    expect(store.get().orbit!.extraRingAltitudesM).toEqual([]);
+  });
+
+  it('área: botão para apagar a área e desenhar de novo', () => {
+    store.update((m) => ({ ...m, polygon: [[0, 0], [0, 1], [1, 1]] }));
+    renderParamsPanel(el, store);
+    const b = el.querySelector('[data-action="redesenhar"]') as HTMLButtonElement;
+    expect(b.hidden).toBe(false);
+    b.click();
+    expect(store.get().polygon).toBeNull();
+  });
+
+  it('GPS: "Usar minha posição" marca a decolagem', () => {
+    const geolocation = {
+      getCurrentPosition: vi.fn((ok: PositionCallback) => ok({ coords: { longitude: -44.3, latitude: -2.5 } } as GeolocationPosition)),
+    };
+    renderParamsPanel(el, store, { geolocation });
+    expect(el.textContent).toContain(t.decolagemNaoDefinida);
+    const b = [...el.querySelectorAll('button')].find((x) => x.textContent === t.botaoUsarGps)!;
+    b.click();
+    expect(store.get().takeoff).toEqual([-44.3, -2.5]);
+    expect(el.textContent).toContain(t.gpsOk);
+  });
+
+  it('GPS indisponível ou negado mostra erro em pt e não muda a decolagem', () => {
+    const geolocation = { getCurrentPosition: vi.fn((_ok: PositionCallback, err?: PositionErrorCallback | null) => err?.({ code: 1 } as GeolocationPositionError)) };
+    renderParamsPanel(el, store, { geolocation });
+    [...el.querySelectorAll('button')].find((x) => x.textContent === t.botaoUsarGps)!.click();
+    expect(store.get().takeoff).toBeNull();
+    expect(el.textContent).toContain(t.erroGps);
+    const el2 = document.createElement('div');
+    renderParamsPanel(el2, store, { geolocation: null });
+    [...el2.querySelectorAll('button')].find((x) => x.textContent === t.botaoUsarGps)!.click();
+    expect(el2.textContent).toContain(t.erroGps);
+  });
+});

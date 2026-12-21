@@ -1,0 +1,92 @@
+// @vitest-environment jsdom
+import { describe, expect, it } from 'vitest';
+import { renderStatsPanel } from '../../src/ui/statsPanel';
+import { createMissionStore, newMission } from '../../src/ui/state';
+import { deriveView } from '../../src/ui/derive';
+import { buildArea } from '../../src/mission/area';
+import { missionStats } from '../../src/mission/stats';
+import { t } from '../../src/i18n/pt';
+import { quadradoDeLado } from '../helpers/geo';
+import type { LngLat, Mission } from '../../src/mission/types';
+
+const c: LngLat = [-44.2, -2.55];
+const area = (sideM: number): Mission => ({ ...newMission('area'), polygon: quadradoDeLado(sideM, c) });
+const setup = (m: Mission) => {
+  const el = document.createElement('div');
+  const store = createMissionStore(m);
+  renderStatsPanel(el, store);
+  const stat = (k: string) => (el.querySelector(`[data-stat="${k}"]`) as HTMLElement | null)?.textContent ?? null;
+  return { el, store, stat };
+};
+
+describe('painel de números', () => {
+  it('quadrado de 100 m: números batem com a Tarefa 5 (formato pt-BR)', () => {
+    const m = area(100);
+    const { stat, el } = setup(m);
+    const r = buildArea(m.polygon!, m.params);
+    if (!r.ok) throw new Error(r.error);
+    const s = missionStats(r.path, m.params, m.polygon);
+    const nf = (d: number) => new Intl.NumberFormat('pt-BR', { minimumFractionDigits: d, maximumFractionDigits: d });
+    expect(stat('gsd')).toBe(`${nf(2).format(s.gsdCm)} cm/px`);
+    expect(stat('gsd')).toMatch(/^\d+,\d\d cm\/px$/);
+    expect(stat('comprimento')).toBe(`${nf(0).format(s.lengthM)} m`);
+    expect(s.lengthM).toBeGreaterThan(500);
+    expect(s.lengthM).toBeLessThan(900);
+    expect(stat('fotos')).toBe(String(s.photos));
+    expect(stat('tempo')).toBe(`${nf(1).format(s.minutes)} min`);
+    expect(stat('baterias')).toBe('1');
+    expect(stat('area')).toMatch(/^(9\.9\d\d m²|1,00 ha)$/);
+    expect(el.textContent).toContain(t.statGsd);
+    expect(el.querySelector('.partes')).toBeNull();
+    expect(el.querySelector('.erro')).toBeNull();
+  });
+
+  it('área de 25.000 m² mostra "2,50 ha"', () => {
+    const { stat } = setup(area(Math.sqrt(25_000)));
+    expect(stat('area')).toBe('2,50 ha');
+  });
+
+  it('erro de montagem aparece no lugar dos números, em vermelho', () => {
+    const { el, stat, store } = setup(newMission('area'));
+    const err = el.querySelector('.erro') as HTMLElement;
+    expect(err.textContent).toBe(t.erroSemPoligono);
+    expect(err.getAttribute('role')).toBe('alert');
+    expect(stat('gsd')).toBeNull();
+    store.update((m) => ({ ...m, polygon: quadradoDeLado(100, c) }));
+    expect(el.querySelector('.erro')).toBeNull();
+    expect(stat('gsd')).not.toBeNull();
+  });
+
+  it('missão dividida: baterias = partes e lista "Parte X de N" com minutos', () => {
+    const m = area(1000);
+    const v = deriveView(m);
+    if (!v.ok) throw new Error(v.error);
+    const { el, stat } = setup(m);
+    const n = v.parts.length;
+    expect(n).toBeGreaterThan(1);
+    expect(stat('baterias')).toBe(String(n));
+    const items = [...el.querySelectorAll('.partes li')].map((li) => li.textContent);
+    expect(items).toHaveLength(n);
+    const nf1 = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+    expect(items[0]).toBe(t.parteXdeN(1, n, nf1.format(v.partMinutes[0])));
+    expect(items[n - 1]).toContain(`Parte ${n} de ${n}`);
+  });
+
+  it('parte acima da bateria aparece em vermelho com aviso', () => {
+    // dois waypoints a ~13 km: um trecho sozinho passa de 20 min a 10 m/s
+    const m: Mission = {
+      ...newMission('waypoints'),
+      params: { ...newMission('waypoints').params, speedMs: 10 },
+      waypoints: [
+        { pos: c, altitudeM: 50, actions: [] },
+        { pos: [c[0] + 0.12, c[1]], altitudeM: 50, actions: [] },
+      ],
+    };
+    const v = deriveView(m);
+    if (!v.ok) throw new Error(v.error);
+    expect(v.budgetWarnings).toHaveLength(1);
+    const { el } = setup(m);
+    const w = el.querySelector('.aviso-bateria') as HTMLElement;
+    expect(w.textContent).toContain(t.avisoParteExcedeBateria(1, v.budgetWarnings[0].minutes));
+  });
+});
