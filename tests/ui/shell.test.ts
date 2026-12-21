@@ -63,16 +63,43 @@ describe('shell', () => {
   });
 
   it('também trata 403 e mensagem Unauthorized; ignora outros erros', async () => {
+    for (const err of [{ status: 403 }, { message: 'Unauthorized: bad token' }]) {
+      const r = document.createElement('div');
+      const { map, handlers } = fakeMap();
+      createShell(r, { getToken: () => 'pk.x', createMap: vi.fn().mockResolvedValue(map) });
+      await flush();
+      handlers.error({ error: { status: 404, message: 'tile not found' } });
+      expect(tab(r, 'mapa').getAttribute('aria-selected')).toBe('true');
+      handlers.error({ error: err });
+      expect(tab(r, 'config').getAttribute('aria-selected')).toBe('true');
+    }
+  });
+
+  it('erro de token aparece uma vez só: outros erros de tile não roubam a tela de novo', async () => {
     const { map, handlers } = fakeMap();
     createShell(root, { getToken: () => 'pk.x', createMap: vi.fn().mockResolvedValue(map) });
     await flush();
-    handlers.error({ error: { status: 404, message: 'tile not found' } });
-    expect(tab(root, 'mapa').getAttribute('aria-selected')).toBe('true');
-    handlers.error({ error: { message: 'Unauthorized: bad token' } });
+    handlers.error({ error: { status: 401 } });
     expect(tab(root, 'config').getAttribute('aria-selected')).toBe('true');
     tab(root, 'mapa').click();
+    handlers.error({ error: { status: 401 } });
     handlers.error({ error: { status: 403 } });
+    expect(tab(root, 'mapa').getAttribute('aria-selected')).toBe('true');
+    expect(panel(root, 'config').textContent).toContain(t.erroTokenInvalido);
+  });
+
+  it('salvar um token novo libera o aviso de token de novo', async () => {
+    const second = fakeMap();
+    const createMap = vi.fn().mockRejectedValueOnce(new Error('webgl')).mockResolvedValueOnce(second.map);
+    createShell(root, { getToken: () => 'pk.x', createMap });
+    await flush();
+    const input = panel(root, 'config').querySelector('input') as HTMLInputElement;
+    input.value = 'pk.outro';
+    (panel(root, 'config').querySelector('button') as HTMLButtonElement).click();
+    await flush();
+    second.handlers.error({ error: { status: 401 } });
     expect(tab(root, 'config').getAttribute('aria-selected')).toBe('true');
+    expect(panel(root, 'config').textContent).toContain(t.erroTokenInvalido);
   });
 
   it('salvar token válido sem mapa cria o mapa e abre a aba Mapa', async () => {

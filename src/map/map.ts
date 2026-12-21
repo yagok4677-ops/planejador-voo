@@ -16,17 +16,26 @@ function quickPosition(timeoutMs: number): Promise<LngLat | null> {
   });
 }
 
-/** Cria o mapa (chamar uma única vez por sessão). */
-export async function createMap(container: HTMLElement, token: string): Promise<mapboxgl.Map> {
+/**
+ * Cria o mapa (chamar uma única vez por sessão). Abre na hora: em `initialCenter` (a missão aberta)
+ * ou no centro padrão; sem missão, voa até o GPS quando a posição chegar (se o usuário ainda não mexeu no mapa).
+ */
+export function createMap(container: HTMLElement, token: string, initialCenter: LngLat | null = null): mapboxgl.Map {
   mapboxgl.accessToken = token;
-  const center = (await quickPosition(3000)) ?? SAO_LUIS;
   const map = new mapboxgl.Map({
     container,
     style: 'mapbox://styles/mapbox/satellite-streets-v12',
-    center,
-    zoom: 15,
+    center: initialCenter ?? SAO_LUIS,
+    zoom: initialCenter ? 16 : 12,
     maxPitch: 85,
   });
+  if (!initialCenter) {
+    let touched = false;
+    map.once('dragstart', () => { touched = true; });
+    void quickPosition(10_000).then((pos) => {
+      if (pos && !touched) map.flyTo({ center: pos, zoom: 16 });
+    });
+  }
   map.addControl(new mapboxgl.NavigationControl({ visualizePitch: true }), 'top-right');
   map.on('style.load', () => {
     map.addSource('mapbox-dem', {

@@ -83,6 +83,8 @@ export function createShell(root: HTMLElement, deps: ShellDeps): Shell {
 
   let map: MapLike | null = null;
   let mapRequested = false;
+  /** O aviso de token recusado aparece uma vez só (até salvar outro token). */
+  let tokenErrorShown = false;
   let current: TabName = 'config';
 
   function select(name: TabName): void {
@@ -101,7 +103,10 @@ export function createShell(root: HTMLElement, deps: ShellDeps): Shell {
       .then((m) => {
         map = m;
         m.on('error', (e) => {
-          if (isAuthError(e)) fail(t.erroTokenInvalido);
+          if (isAuthError(e) && !tokenErrorShown) {
+            tokenErrorShown = true;
+            fail(t.erroTokenInvalido);
+          }
         });
         if (current === 'mapa') m.resize();
       })
@@ -115,6 +120,7 @@ export function createShell(root: HTMLElement, deps: ShellDeps): Shell {
 
   const settings: SettingsApi = renderSettings(panels.get('config')!, {
     onSaved: (token) => {
+      tokenErrorShown = false;
       if (map) reload();
       else {
         mapRequested = false;
