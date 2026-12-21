@@ -111,7 +111,7 @@ describe('splitPath', () => {
     const path = line(11, 100); // 1000 m = 3,33 min
     const lim = { batteryMinutes: 5, maxWaypoints: 200 };
     expect(splitPath(path, p, lim)).toHaveLength(1);
-    const far: LngLat = [c[0] + 0.0, c[1] + 300 / 110574]; // ~300 m ao norte
+    const far: LngLat = [c[0] + 500 / M_PER_DEG_LON, c[1] + 300 / 110574]; // meio da rota, ~300 m ao norte
     const parts = splitPath(path, p, lim, far);
     expect(parts.length).toBe(2);
     for (const part of parts) {
