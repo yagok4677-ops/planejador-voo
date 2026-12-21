@@ -1,5 +1,7 @@
 export const t = {
   appTitle: 'Planejador de Voo',
+  erroSobreposicao: 'A sobreposição deve estar entre 0% e 95%.',
+  erroAltitude: 'A altura de voo deve ser maior que zero.',
 } as const;
 
 /** Lê número digitado em pt-BR: aceita vírgula decimal e ponto como milhar. Inválido => null. */
