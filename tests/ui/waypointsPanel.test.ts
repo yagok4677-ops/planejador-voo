@@ -11,6 +11,7 @@ const items = () => [...el.querySelectorAll('li.ponto')] as HTMLElement[];
 const typeIn = (input: HTMLInputElement, v: string) => {
   input.value = v;
   input.dispatchEvent(new Event('input', { bubbles: true }));
+  input.dispatchEvent(new Event('change', { bubbles: true }));
 };
 const btn = (scope: HTMLElement, text: string) => [...scope.querySelectorAll('button')].find((b) => b.textContent === text) as HTMLButtonElement;
 const addAction = (li: HTMLElement, type: string) => {

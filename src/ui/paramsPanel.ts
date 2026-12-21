@@ -108,7 +108,7 @@ export function renderParamsPanel(el: HTMLElement, store: MissionStore, deps: Pa
           gpsMsg.classList.add('error');
           return;
         }
-        store.update((m) => ({ ...m, takeoff: [longitude, latitude] }));
+        store.update((m) => ({ ...m, takeoff: [longitude, latitude], takeoffAuto: false }));
         gpsMsg.textContent = t.gpsOk;
       },
       () => {

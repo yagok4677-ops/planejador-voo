@@ -53,4 +53,11 @@ describe('painel de modo', () => {
     expect(btn('waypoints').getAttribute('aria-pressed')).toBe('true');
     expect(btn('area').getAttribute('aria-pressed')).toBe('false');
   });
+  it('trocar de modo move a decolagem automática', () => {
+    const { store, btn } = setup();
+    store.update((m) => ({ ...m, polygon: [[0, 0], [0, 0.001], [0.001, 0.001]] }));
+    expect(store.get().takeoff).toEqual([0, 0]);
+    btn('waypoints').click();
+    expect(store.get().takeoff).toBeNull();
+  });
 });

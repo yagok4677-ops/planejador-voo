@@ -1,6 +1,7 @@
 import { describe, expect, test, vi } from 'vitest';
 import { createMissionStore, newMission } from '../../src/ui/state';
 import { defaultParams } from '../../src/mission/area';
+import type { LngLat } from '../../src/mission/types';
 
 describe('newMission', () => {
   test('padrões do modo, nome com data, id único', () => {
@@ -60,5 +61,51 @@ describe('missionAnchor', () => {
     expect(missionAnchor({ ...m, mode: 'orbita', orbit: { center: [7, 8], radiusM: 30, points: 24, extraRingAltitudesM: [] } })).toEqual([7, 8]);
     expect(missionAnchor({ ...m, mode: 'waypoints', waypoints: [{ pos: [9, 10], altitudeM: 48, actions: [] }] })).toEqual([9, 10]);
     expect(missionAnchor({ ...m, takeoff: [0, 1], polygon: [[1, 2], [3, 4], [5, 6]] })).toEqual([0, 1]);
+  });
+});
+
+describe('decolagem automática', () => {
+  const poly1: LngLat[] = [[1, 1], [1, 2], [2, 2]];
+  const poly2: LngLat[] = [[5, 5], [5, 6], [6, 6]];
+  test('primeira geometria marca a decolagem no 1º vértice (automática)', () => {
+    const s = createMissionStore(newMission('area'));
+    s.update((m) => ({ ...m, polygon: poly1 }));
+    expect(s.get().takeoff).toEqual([1, 1]);
+    expect(s.get().takeoffAuto).toBe(true);
+  });
+  test('redesenhar a área move a decolagem automática (null enquanto não há área)', () => {
+    const s = createMissionStore(newMission('area'));
+    s.update((m) => ({ ...m, polygon: poly1 }));
+    s.update((m) => ({ ...m, polygon: null }));
+    expect(s.get().takeoff).toBeNull();
+    s.update((m) => ({ ...m, polygon: poly2 }));
+    expect(s.get().takeoff).toEqual([5, 5]);
+  });
+  test('decolagem marcada pelo usuário (arrastada/GPS) sobrevive ao redesenho e à troca de modo', () => {
+    const s = createMissionStore(newMission('area'));
+    s.update((m) => ({ ...m, polygon: poly1 }));
+    s.update((m) => ({ ...m, takeoff: [9, 9], takeoffAuto: false }));
+    s.update((m) => ({ ...m, polygon: null }));
+    s.update((m) => ({ ...m, polygon: poly2 }));
+    s.update((m) => ({ ...m, mode: 'waypoints' }));
+    expect(s.get().takeoff).toEqual([9, 9]);
+    expect(s.get().takeoffAuto).toBe(false);
+  });
+  test('trocar de modo move a decolagem automática para a geometria do novo modo', () => {
+    const s = createMissionStore(newMission('area'));
+    s.update((m) => ({ ...m, polygon: poly1 }));
+    s.update((m) => ({ ...m, mode: 'orbita' }));
+    expect(s.get().takeoff).toBeNull();
+    s.update((m) => ({ ...m, orbit: { center: [3, 3], radiusM: 30, points: 24, extraRingAltitudesM: [] } }));
+    expect(s.get().takeoff).toEqual([3, 3]);
+    s.update((m) => ({ ...m, mode: 'waypoints', waypoints: [{ pos: [4, 4], altitudeM: 48, actions: [] }] }));
+    expect(s.get().takeoff).toEqual([4, 4]);
+    s.update((m) => ({ ...m, mode: 'gradeDupla' }));
+    expect(s.get().takeoff).toEqual([1, 1]);
+  });
+  test('missão antiga com decolagem e sem takeoffAuto: tratada como do usuário (não move)', () => {
+    const s = createMissionStore({ ...newMission('area'), polygon: poly1, takeoff: [8, 8] });
+    s.update((m) => ({ ...m, polygon: poly2 }));
+    expect(s.get().takeoff).toEqual([8, 8]);
   });
 });

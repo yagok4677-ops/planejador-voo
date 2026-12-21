@@ -24,6 +24,8 @@ export interface Mission {
   mode: MissionMode;
   updatedAt: number;
   takeoff: LngLat | null;
+  /** true = decolagem posta pelo app (segue o 1º ponto da geometria); false = marcada pelo usuário (arrastada/GPS). */
+  takeoffAuto?: boolean;
   polygon: LngLat[] | null; // area / gradeDupla
   orbit: { center: LngLat; radiusM: number; points: number; extraRingAltitudesM: number[] } | null; // anéis extras em outras alturas
   waypoints: { pos: LngLat; altitudeM: number; actions: WaypointAction[] }[]; // waypoints

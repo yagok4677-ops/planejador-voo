@@ -50,6 +50,13 @@ export function renderStatsPanel(el: HTMLElement, store: MissionStore): void {
       });
       el.append(ol);
     }
+    if (v.takeoffFarM !== null) {
+      const p = document.createElement('p');
+      p.className = 'aviso-decolagem';
+      p.setAttribute('role', 'alert');
+      p.textContent = t.avisoDecolagemLonge(fmtLength(v.takeoffFarM));
+      el.append(p);
+    }
     for (const w of v.budgetWarnings) {
       const p = document.createElement('p');
       p.className = 'aviso-bateria';

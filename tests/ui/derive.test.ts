@@ -46,4 +46,18 @@ describe('deriveView', () => {
     expect(com.stats.lengthM).toBeGreaterThan(sem.stats.lengthM + 1000);
     expect(com.partMinutes[0]).toBeGreaterThan(sem.partMinutes[0]);
   });
+  test('decolagem a mais de 500 m do 1º ponto da rota → distância no aviso; 400 m não', () => {
+    const m = area(100);
+    const r = buildArea(m.polygon!, m.params);
+    if (!r.ok) throw new Error(r.error);
+    const first = r.path.points[0].pos;
+    const north = (metres: number): LngLat => [first[0], first[1] + metres / 111_195];
+    const far = deriveView({ ...m, takeoff: north(600) });
+    const near = deriveView({ ...m, takeoff: north(400) });
+    if (!far.ok || !near.ok) throw new Error('falhou');
+    expect(far.takeoffFarM).toBeGreaterThan(590);
+    expect(far.takeoffFarM).toBeLessThan(610);
+    expect(near.takeoffFarM).toBeNull();
+    expect(deriveView(m)).toMatchObject({ takeoffFarM: null });
+  });
 });

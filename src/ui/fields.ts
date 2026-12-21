@@ -57,16 +57,15 @@ export function createField<T>(o: FieldOpts<T>): Field {
     setInvalid(false);
   };
 
-  input.addEventListener('input', () => {
+  // Enquanto digita: só valida (nada vai para o estado, então o salvamento automático nunca vê
+  // valores intermediários como "6" a caminho de "60").
+  input.addEventListener('input', () => setInvalid(o.parse(input.value) === null));
+  // Ao confirmar (sair do campo ou Enter): grava se válido; se inválido, mantém o valor guardado e o campo marcado.
+  input.addEventListener('change', () => {
     const v = o.parse(input.value);
-    if (v === null) {
-      setInvalid(true);
-      return;
-    }
-    setInvalid(false);
-    o.write(v);
+    setInvalid(v === null);
+    if (v !== null) o.write(v);
   });
-  input.addEventListener('blur', show);
 
   return {
     label,

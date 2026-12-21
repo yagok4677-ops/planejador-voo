@@ -57,7 +57,7 @@ export function attachDraw(map: mapboxgl.Map, store: MissionStore): void {
   let lastId: string | null = null;
 
   // ---------- do mapa para o estado ----------
-  const withTakeoff = (m: Mission, first: LngLat): Mission => (m.takeoff ? m : { ...m, takeoff: [first[0], first[1]] });
+  // (a decolagem automática é ajustada pelo próprio estado: syncAutoTakeoff em state.ts)
 
   const onPolygon = (e: { features: GeoJSON.Feature[] }): void => {
     const f = e.features[0];
@@ -66,7 +66,7 @@ export function attachDraw(map: mapboxgl.Map, store: MissionStore): void {
     // mantém um só polígono
     for (const other of draw.getAll().features) if (other.id !== f.id) draw.delete(String(other.id));
     polyKey = key(ring);
-    store.update((m) => (ring.length > 0 ? withTakeoff({ ...m, polygon: ring }, ring[0]) : { ...m, polygon: ring }));
+    store.update((m) => ({ ...m, polygon: ring }));
   };
   map.on('draw.create', onPolygon);
   map.on('draw.update', onPolygon);
@@ -79,9 +79,9 @@ export function attachDraw(map: mapboxgl.Map, store: MissionStore): void {
     const m = store.get();
     const p: LngLat = [e.lngLat.lng, e.lngLat.lat];
     if (m.mode === 'orbita' && !m.orbit) {
-      store.update((x) => withTakeoff({ ...x, orbit: { center: p, ...ORBIT_DEFAULTS, extraRingAltitudesM: [] } }, p));
+      store.update((x) => ({ ...x, orbit: { center: p, ...ORBIT_DEFAULTS, extraRingAltitudesM: [] } }));
     } else if (m.mode === 'waypoints') {
-      store.update((x) => withTakeoff({ ...x, waypoints: [...x.waypoints, { pos: p, altitudeM: x.params.altitudeM, actions: [] }] }, p));
+      store.update((x) => ({ ...x, waypoints: [...x.waypoints, { pos: p, altitudeM: x.params.altitudeM, actions: [] }] }));
     }
   });
 
@@ -115,7 +115,7 @@ export function attachDraw(map: mapboxgl.Map, store: MissionStore): void {
       takeoffMk?.remove();
       takeoffMk = null;
     } else if (!takeoffMk) {
-      takeoffMk = draggable(markerEl('decolagem', t.decolagem), m.takeoff, map, (p) => store.update((x) => ({ ...x, takeoff: p })));
+      takeoffMk = draggable(markerEl('decolagem', t.decolagem), m.takeoff, map, (p) => store.update((x) => ({ ...x, takeoff: p, takeoffAuto: false })));
     } else {
       takeoffMk.setLngLat(m.takeoff);
     }

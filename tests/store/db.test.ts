@@ -77,8 +77,19 @@ describe('exportar/importar', () => {
     ['ação desconhecida', { waypoints: [{ pos: [0, 0], altitudeM: 50, actions: [{ type: 'explodir' }] }] }],
     ['ação com value não numérico', { waypoints: [{ pos: [0, 0], altitudeM: 50, actions: [{ type: 'girar', value: 'x' }] }] }],
     ['waypoint sem altitude', { waypoints: [{ pos: [0, 0], actions: [] }] }],
+    ['takeoffAuto não booleano', { takeoffAuto: 'sim' }],
   ])('formato inválido: %s → erroArquivoInvalido', (_n, over) => {
     expect(importMissionJson(wrap(over as Record<string, unknown>))).toEqual({ ok: false, error: t.erroArquivoInvalido });
+  });
+  test('takeoffAuto (opcional) é preservado; ausente continua ausente', () => {
+    for (const v of [true, false]) {
+      const r = importMissionJson(wrap({ takeoffAuto: v }));
+      if (!r.ok) throw new Error(r.error);
+      expect(r.mission.takeoffAuto).toBe(v);
+    }
+    const r = importMissionJson(wrap({}));
+    if (!r.ok) throw new Error(r.error);
+    expect('takeoffAuto' in r.mission).toBe(false);
   });
   test('import com erro não altera o que está salvo', async () => {
     await saveMission(mk());

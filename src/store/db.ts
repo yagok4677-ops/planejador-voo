@@ -81,6 +81,8 @@ function parseMission(v: unknown): Omit<Mission, 'id' | 'updatedAt'> | null {
   let takeoff: LngLat | null = null;
   if (v.takeoff != null) { takeoff = lngLat(v.takeoff); if (!takeoff) return null; }
 
+  if (v.takeoffAuto !== undefined && typeof v.takeoffAuto !== 'boolean') return null;
+
   let polygon: LngLat[] | null = null;
   if (v.polygon != null) { polygon = lngLatList(v.polygon); if (!polygon) return null; }
 
@@ -109,7 +111,16 @@ function parseMission(v: unknown): Omit<Mission, 'id' | 'updatedAt'> | null {
     waypoints.push({ pos, altitudeM: w.altitudeM, actions });
   }
 
-  return { name: v.name, mode: v.mode as MissionMode, takeoff, polygon, orbit, waypoints, params: p };
+  return {
+    name: v.name,
+    mode: v.mode as MissionMode,
+    takeoff,
+    ...(typeof v.takeoffAuto === 'boolean' ? { takeoffAuto: v.takeoffAuto } : {}),
+    polygon,
+    orbit,
+    waypoints,
+    params: p,
+  };
 }
 
 /** Nunca lança. A missão importada ganha id novo e nunca sobrescreve outra. */

@@ -17,8 +17,13 @@ export type ViewModel =
       partMinutes: number[];
       /** Partes (0-based) que, mesmo divididas, passam do tempo de uma bateria. */
       budgetWarnings: { part: number; minutes: number }[];
+      /** Distância (m) da decolagem ao 1º ponto da rota, se passar de TAKEOFF_FAR_M; senão null. */
+      takeoffFarM: number | null;
     }
   | { ok: false; error: string };
+
+/** Acima disso a decolagem provavelmente está no lugar errado (aviso em vermelho). */
+export const TAKEOFF_FAR_M = 500;
 
 /** Modelo de exibição (puro): monta a rota, divide em partes e calcula os números. */
 export function deriveView(m: Mission): ViewModel {
@@ -34,6 +39,8 @@ export function deriveView(m: Mission): ViewModel {
     const metres = distance(takeoff, pts[0].pos, { units: 'meters' }) + distance(pts[pts.length - 1].pos, takeoff, { units: 'meters' });
     return metres / p.speedMs / 60;
   };
+  const first = r.path.points[0]?.pos;
+  const takeoffDist = takeoff && first ? distance(takeoff, first, { units: 'meters' }) : 0;
   return {
     ok: true,
     parts,
@@ -41,5 +48,6 @@ export function deriveView(m: Mission): ViewModel {
     batteries: parts.length,
     partMinutes: parts.map((part) => partMinutes(part, p) + legsMin(part)),
     budgetWarnings: partBudgetWarnings(parts, p, takeoff, MINI5PRO),
+    takeoffFarM: takeoffDist > TAKEOFF_FAR_M ? takeoffDist : null,
   };
 }

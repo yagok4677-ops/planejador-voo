@@ -6,6 +6,7 @@ import { deriveView } from '../../src/ui/derive';
 import { buildArea } from '../../src/mission/area';
 import { missionStats } from '../../src/mission/stats';
 import { t } from '../../src/i18n/pt';
+import { fmtLength } from '../../src/ui/format';
 import { quadradoDeLado } from '../helpers/geo';
 import type { LngLat, Mission } from '../../src/mission/types';
 
@@ -88,5 +89,15 @@ describe('painel de números', () => {
     const { el } = setup(m);
     const w = el.querySelector('.aviso-bateria') as HTMLElement;
     expect(w.textContent).toContain(t.avisoParteExcedeBateria(1, v.budgetWarnings[0].minutes));
+  });
+  it('decolagem longe (> 500 m) aparece em vermelho com a distância', () => {
+    const m = { ...area(100), takeoff: [c[0], c[1] + 0.01] as LngLat };
+    const v = deriveView(m);
+    if (!v.ok || v.takeoffFarM === null) throw new Error('esperava aviso');
+    const { el } = setup(m);
+    const w = el.querySelector('.aviso-decolagem') as HTMLElement;
+    expect(w.textContent).toBe(t.avisoDecolagemLonge(fmtLength(v.takeoffFarM)));
+    const { el: el2 } = setup(area(100));
+    expect(el2.querySelector('.aviso-decolagem')).toBeNull();
   });
 });

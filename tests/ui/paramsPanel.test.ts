@@ -7,10 +7,19 @@ import { t } from '../../src/i18n/pt';
 let el: HTMLElement;
 let store: MissionStore;
 const field = (name: string) => el.querySelector(`input[data-field="${name}"]`) as HTMLInputElement;
+/** Digita e confirma (change = sair do campo ou Enter). */
 const type = (name: string, value: string) => {
+  const i = keys(name, value);
+  i.dispatchEvent(new Event('change', { bubbles: true }));
+  return i;
+};
+/** Só digita (eventos input), sem confirmar. */
+const keys = (name: string, ...values: string[]) => {
   const i = field(name);
-  i.value = value;
-  i.dispatchEvent(new Event('input', { bubbles: true }));
+  for (const v of values) {
+    i.value = v;
+    i.dispatchEvent(new Event('input', { bubbles: true }));
+  }
   return i;
 };
 
@@ -101,12 +110,38 @@ describe('painel de parâmetros', () => {
     expect(field('altitudeM').value).toBe('80');
   });
 
-  it('ao sair do campo inválido volta ao valor guardado', () => {
+  it('enquanto digita só valida; nada vai para o estado antes de confirmar', () => {
     renderParamsPanel(el, store);
-    const i = type('speedMs', 'abc');
+    const changes: number[] = [];
+    store.onMissionChange((m) => changes.push(m.params.altitudeM));
+    const i = keys('altitudeM', '6', '60', '600');
+    expect(i.classList.contains('invalido')).toBe(true);
+    expect(changes).toEqual([]);
+    i.dispatchEvent(new Event('change'));
     i.dispatchEvent(new Event('blur'));
-    expect(i.value).toBe('5');
+    expect(store.get().params.altitudeM).toBe(48);
+    expect(i.classList.contains('invalido')).toBe(true);
+    expect(changes).toEqual([]);
+  });
+
+  it('digitar 6, 60 e confirmar grava 60 (um único aviso de mudança)', () => {
+    renderParamsPanel(el, store);
+    const changes: number[] = [];
+    store.onMissionChange((m) => changes.push(m.params.altitudeM));
+    const i = keys('altitudeM', '6', '60');
     expect(i.classList.contains('invalido')).toBe(false);
+    expect(store.get().params.altitudeM).toBe(48);
+    i.dispatchEvent(new Event('change'));
+    expect(store.get().params.altitudeM).toBe(60);
+    expect(changes).toEqual([60]);
+  });
+
+  it('velocidade: digitar 1 e 15 e confirmar não deixa 1 m/s gravado', () => {
+    renderParamsPanel(el, store);
+    const i = keys('speedMs', '1', '15');
+    i.dispatchEvent(new Event('change'));
+    expect(store.get().params.speedMs).toBe(5);
+    expect(i.classList.contains('invalido')).toBe(true);
   });
 
   it('órbita: campos de raio, pontos e anéis extras; desativados sem centro', () => {
@@ -141,6 +176,18 @@ describe('painel de parâmetros', () => {
     expect(store.get().polygon).toBeNull();
   });
 
+  it('apagar a área zera a decolagem automática; a do usuário fica', () => {
+    store.update((m) => ({ ...m, polygon: [[0, 0], [0, 1], [1, 1]] }));
+    expect(store.get().takeoff).toEqual([0, 0]);
+    renderParamsPanel(el, store);
+    const b = el.querySelector('[data-action="redesenhar"]') as HTMLButtonElement;
+    b.click();
+    expect(store.get().takeoff).toBeNull();
+    store.update((m) => ({ ...m, polygon: [[0, 0], [0, 1], [1, 1]], takeoff: [2, 2], takeoffAuto: false }));
+    b.click();
+    expect(store.get().takeoff).toEqual([2, 2]);
+  });
+
   it('GPS: "Usar minha posição" marca a decolagem', () => {
     const geolocation = {
       getCurrentPosition: vi.fn((ok: PositionCallback) => ok({ coords: { longitude: -44.3, latitude: -2.5 } } as GeolocationPosition)),
@@ -150,6 +197,7 @@ describe('painel de parâmetros', () => {
     const b = [...el.querySelectorAll('button')].find((x) => x.textContent === t.botaoUsarGps)!;
     b.click();
     expect(store.get().takeoff).toEqual([-44.3, -2.5]);
+    expect(store.get().takeoffAuto).toBe(false);
     expect(el.textContent).toContain(t.gpsOk);
   });
 
