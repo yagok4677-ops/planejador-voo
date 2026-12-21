@@ -43,10 +43,19 @@ describe('heightWarnings', () => {
     const w = heightWarnings(path(pt(0, 20)), t0, (q) => (q === t0 ? 10 : 25));
     expect(w).toEqual([{ index: 0, kind: 'abaixoMin', aglM: 5 }]);
   });
+  test('altitude não finita → falha fechada (acimaMax e abaixoMin)', () => {
+    const w = heightWarnings(path(pt(0, NaN)), t0, () => 0);
+    expect(w.map((x) => x.kind)).toEqual(['acimaMax', 'abaixoMin']);
+    const w2 = heightWarnings(path(pt(0, NaN)), t0, () => null);
+    expect(w2.map((x) => x.kind)).toEqual(['acimaMax']);
+  });
   test('rota vazia → []', () => {
     expect(heightWarnings(path(), t0, () => 0)).toEqual([]);
   });
 });
+
+import { pathLengthM } from '../../src/mission/stats';
+const exactLen = (x: FlightPath): number => pathLengthM(x.points);
 
 describe('partBudgetWarnings', () => {
   const line = (n: number, step: number): FlightPath => path(...Array.from({ length: n }, (_, i) => pt(i * step)));
@@ -65,6 +74,11 @@ describe('partBudgetWarnings', () => {
     const w = partBudgetWarnings([part], p, t0);
     expect(w).toHaveLength(1);
     expect(w[0].minutes).toBeGreaterThan(20);
+  });
+  test('exatamente no limite (20 min) não é sinalizado', () => {
+    const exact = path(pt(0), pt(6000)); // ~6000 m a 5 m/s = 20 min
+    const q = { ...p, speedMs: exactLen(exact) / 1200 * (1 + 1e-12) }; // 20 min + erro de ponto flutuante
+    expect(partBudgetWarnings([exact], q, null)).toEqual([]);
   });
   test('parte vazia não quebra', () => {
     expect(partBudgetWarnings([path()], p, t0)).toEqual([]);

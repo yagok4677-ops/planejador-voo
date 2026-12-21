@@ -13,7 +13,7 @@ export interface HeightWarning {
  * Avisos de altura por ponto. Alturas são relativas à decolagem:
  * AGL = cotaDecolagem + altitudeM − cotaDoTerreno.
  * `acimaMax`: altitudeM > maxAltitudeM. `abaixoMin`: AGL < minAglM.
- * Se a cota (da decolagem ou do ponto) for null, não há aviso de AGL; `acimaMax` continua valendo.
+ * Valores não finitos falham fechado (NaN → aviso). Se a cota (da decolagem ou do ponto) for null, não há aviso de AGL; `acimaMax` continua valendo.
  * Ordem: por índice, acimaMax antes de abaixoMin.
  */
 export function heightWarnings(
@@ -30,8 +30,8 @@ export function heightWarnings(
       const ground = groundElevM(pt.pos);
       if (ground !== null && Number.isFinite(ground)) agl = takeoffElev + pt.altitudeM - ground;
     }
-    if (pt.altitudeM > cam.maxAltitudeM) out.push({ index, kind: 'acimaMax', aglM: agl ?? pt.altitudeM });
-    if (agl !== null && agl < cam.minAglM) out.push({ index, kind: 'abaixoMin', aglM: agl });
+    if (!(pt.altitudeM <= cam.maxAltitudeM)) out.push({ index, kind: 'acimaMax', aglM: agl ?? pt.altitudeM });
+    if (agl !== null && !(agl >= cam.minAglM)) out.push({ index, kind: 'abaixoMin', aglM: agl });
   });
   return out;
 }
@@ -49,13 +49,13 @@ export function partBudgetWarnings(
   cam: { batteryMinutes: number } = MINI5PRO,
 ): { part: number; minutes: number }[] {
   const out: { part: number; minutes: number }[] = [];
-  parts.forEach((part, part_i) => {
+  parts.forEach((part, partIndex) => {
     let minutes = partMinutes(part, p);
     const pts = part.points;
     if (takeoff && pts.length > 0) {
       minutes += (legM(takeoff, pts[0].pos) + legM(pts[pts.length - 1].pos, takeoff)) / p.speedMs / 60;
     }
-    if (minutes > cam.batteryMinutes) out.push({ part: part_i, minutes });
+    if (minutes > cam.batteryMinutes + 1e-9) out.push({ part: partIndex, minutes });
   });
   return out;
 }
