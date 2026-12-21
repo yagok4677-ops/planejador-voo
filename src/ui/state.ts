@@ -7,7 +7,7 @@ export interface MissionStore {
   get(): Mission;
   /** Atualização imutável: `fn` devolve uma nova missão (ou a mesma, para não mudar nada). Marca updatedAt. */
   update(fn: (m: Mission) => Mission): void;
-  /** Troca a missão inteira (abrir, nova, importar). */
+  /** Troca a missão inteira (abrir, nova, importar). Aplica a decolagem automática (syncAutoTakeoff). */
   replace(m: Mission): void;
   onMissionChange(cb: (m: Mission) => void): () => void;
 }
@@ -44,7 +44,8 @@ export function createMissionStore(initial: Mission): MissionStore {
       emit();
     },
     replace(m) {
-      current = m;
+      // missão aberta/importada: decolagem automática desatualizada é corrigida já (updatedAt fica como veio)
+      current = syncAutoTakeoff(m);
       emit();
     },
     onMissionChange(cb) {

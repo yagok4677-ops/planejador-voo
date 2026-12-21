@@ -3,7 +3,7 @@ import { deleteMission, exportMissionJson, importMissionJson, listMissions, save
 import type { Mission, MissionMode } from '../mission/types';
 import { button, para } from './fields';
 import { fmtDateTime } from './format';
-import { newMission, type MissionStore } from './state';
+import { newMission, syncAutoTakeoff, type MissionStore } from './state';
 
 export interface MissionsPanelDeps {
   list?: () => Promise<Mission[]>;
@@ -153,14 +153,16 @@ export function renderMissionsPanel(
       show(r.error, true);
       return;
     }
+    // salva já com a decolagem automática corrigida (igual ao que vai ser aberto)
+    const mission = syncAutoTakeoff(r.mission);
     try {
-      await save(r.mission);
+      await save(mission);
     } catch {
       show(t.erroSalvar, true);
       return;
     }
     show(t.missaoImportada);
-    open(r.mission);
+    open(mission);
     await refresh();
   });
 

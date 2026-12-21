@@ -35,7 +35,8 @@ describe('salvamento automático', () => {
     expect(save.mock.calls[0][0]).toBe(velha);
     vi.advanceTimersByTime(1000);
     expect(save).toHaveBeenCalledTimes(2);
-    expect(save.mock.calls[1][0]).toBe(outra);
+    expect(save.mock.calls[1][0]).toBe(store.get());
+    expect(save.mock.calls[1][0].id).toBe(outra.id);
   });
 
   it('flush salva na hora; sem mudança pendente não salva', async () => {

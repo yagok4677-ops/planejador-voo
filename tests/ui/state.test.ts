@@ -37,8 +37,8 @@ describe('createMissionStore', () => {
     const off = s.onMissionChange(cb);
     const other = newMission('orbita');
     s.replace(other);
-    expect(s.get()).toBe(other);
-    expect(cb).toHaveBeenCalledWith(other);
+    expect(s.get()).toMatchObject({ id: other.id, mode: 'orbita' });
+    expect(cb).toHaveBeenCalledWith(s.get());
     off();
     s.replace(newMission());
     expect(cb).toHaveBeenCalledTimes(1);
@@ -107,5 +107,26 @@ describe('decolagem automática', () => {
     const s = createMissionStore({ ...newMission('area'), polygon: poly1, takeoff: [8, 8] });
     s.update((m) => ({ ...m, polygon: poly2 }));
     expect(s.get().takeoff).toEqual([8, 8]);
+  });
+});
+
+describe('replace aplica a decolagem automática', () => {
+  const poly: LngLat[] = [[1, 1], [1, 2], [2, 2]];
+  test('missão aberta com takeoffAuto e decolagem desatualizada é corrigida na hora', () => {
+    const s = createMissionStore(newMission('area'));
+    s.replace({ ...newMission('area'), polygon: poly, takeoff: [9, 9], takeoffAuto: true });
+    expect(s.get().takeoff).toEqual([1, 1]);
+    expect(s.get().takeoffAuto).toBe(true);
+  });
+  test('decolagem do usuário (takeoffAuto false) não é movida', () => {
+    const s = createMissionStore(newMission('area'));
+    s.replace({ ...newMission('area'), polygon: poly, takeoff: [9, 9], takeoffAuto: false });
+    expect(s.get().takeoff).toEqual([9, 9]);
+  });
+  test('replace não mexe em updatedAt', () => {
+    const s = createMissionStore(newMission('area'));
+    const m = { ...newMission('area'), polygon: poly, takeoff: [9, 9] as LngLat, takeoffAuto: true, updatedAt: 42 };
+    s.replace(m);
+    expect(s.get().updatedAt).toBe(42);
   });
 });
