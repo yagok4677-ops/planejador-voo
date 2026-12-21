@@ -19,6 +19,9 @@ export const t = {
   erroSemOrbita: 'Defina o centro e o raio da órbita no mapa antes de gerar a rota.',
   erroPontosOrbitaMax: 'A órbita aceita no máximo 360 pontos por volta.',
   erroMissaoInvalida: 'Missão inválida. Confira os dados e tente de novo.',
+  erroArquivoInvalido: 'Arquivo inválido. Escolha um arquivo de missão exportado por este app.',
+  erroVersaoDesconhecida: 'Este arquivo é de uma versão desconhecida do app e não pôde ser aberto.',
+  sufixoImportada: ' (importada)',
   erroPosicaoInvalida: 'A posição de um dos pontos é inválida.',
 } as const;
 
