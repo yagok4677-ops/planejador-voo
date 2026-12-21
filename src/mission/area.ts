@@ -75,7 +75,8 @@ function buildPass(
   const points: FlightPoint[] = [];
   let forward = true;
   for (let i = 0; i < count; i++) {
-    const c = uMin + spacingM / 2 + i * spacingM;
+    // polígono mais estreito que um espaçamento: uma única faixa no centro
+    const c = count === 1 ? (uMin + uMax) / 2 : uMin + spacingM / 2 + i * spacingM;
     const vs = crossings(uv, c);
     if (vs.length < 2) continue;
     const vMin = Math.min(...vs);

@@ -108,6 +108,38 @@ describe('buildArea', () => {
     expect(atravessaVao).toBeGreaterThanOrEqual(3);
   });
 
+  test('ângulo oblíquo (30°): rumo das faixas e espaçamento de 18 m', () => {
+    const toXY = (q: LngLat): [number, number] => [(q[0] - C[0]) * M_PER_DEG_LON, (q[1] - C[1]) * M_PER_DEG_LAT];
+    const rect: LngLat[] = [[-100, -50], [100, -50], [100, 50], [-100, 50]].map(
+      ([x, y]) => [C[0] + x / M_PER_DEG_LON, C[1] + y / M_PER_DEG_LAT] as LngLat,
+    );
+    const p = ok(buildArea(rect, { ...defaultParams('area'), angleDeg: 30 }));
+    expect(p.points.length).toBeGreaterThanOrEqual(12);
+    const lines: [[number, number], [number, number]][] = [];
+    for (let i = 0; i < p.points.length; i += 2) {
+      const a = toXY(p.points[i].pos), b = toXY(p.points[i + 1].pos);
+      const bearing = (Math.atan2(b[0] - a[0], b[1] - a[1]) * 180) / Math.PI;
+      const diff30 = Math.abs(bearing - 30), diffOpp = Math.abs(bearing - (-150));
+      expect(Math.min(diff30, diffOpp)).toBeLessThan(0.5);
+      lines.push([a, b]);
+    }
+    const n: [number, number] = [Math.cos(Math.PI / 6), -Math.sin(Math.PI / 6)];
+    for (let i = 1; i < lines.length; i++) {
+      const du = (lines[i][0][0] - lines[i - 1][0][0]) * n[0] + (lines[i][0][1] - lines[i - 1][0][1]) * n[1];
+      expect(Math.abs(Math.abs(du) - 18)).toBeLessThan(0.5);
+    }
+  });
+
+  test('faixa estreita (5 × 1000 m): uma linha central', () => {
+    const strip: LngLat[] = [[0, -500], [5, -500], [5, 500], [0, 500]].map(
+      ([x, y]) => [C[0] + x / M_PER_DEG_LON, C[1] + y / M_PER_DEG_LAT] as LngLat,
+    );
+    const p = ok(buildArea(strip, defaultParams('area')));
+    expect(p.points.length).toBe(2);
+    expect((p.points[0].pos[0] - C[0]) * M_PER_DEG_LON).toBeCloseTo(2.5, 1);
+    expect(distM(p.points[0].pos, p.points[1].pos)).toBeGreaterThan(999);
+  });
+
   test('polígono com 2 pontos', () =>
     expect(buildArea(sq100.slice(0, 2), defaultParams('area'))).toEqual({ ok: false, error: t.erroPoligonoPoucosPontos }));
 
