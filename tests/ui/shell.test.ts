@@ -1,0 +1,110 @@
+// @vitest-environment jsdom
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { createShell, type MapLike } from '../../src/ui/shell';
+import { t } from '../../src/i18n/pt';
+
+function fakeMap() {
+  const handlers: Record<string, (e: unknown) => void> = {};
+  const map: MapLike = {
+    on: (ev, cb) => { handlers[ev] = cb as (e: unknown) => void; },
+    resize: vi.fn(),
+  };
+  return { map, handlers };
+}
+const flush = () => new Promise((r) => setTimeout(r, 0));
+const tab = (root: HTMLElement, name: string) => root.querySelector(`[data-tab="${name}"]`) as HTMLButtonElement;
+const panel = (root: HTMLElement, name: string) => root.querySelector(`section[data-panel="${name}"]`) as HTMLElement;
+
+let root: HTMLElement;
+beforeEach(() => { localStorage.clear(); root = document.createElement('div'); document.body.append(root); });
+
+describe('shell', () => {
+  it('sem token abre em Configurações com aviso; Missões e Exportar funcionam sem mapa', async () => {
+    const createMap = vi.fn();
+    createShell(root, { getToken: () => null, createMap });
+    expect(tab(root, 'config').getAttribute('aria-selected')).toBe('true');
+    expect(panel(root, 'config').hidden).toBe(false);
+    expect(panel(root, 'config').textContent).toContain(t.avisoSemToken);
+    tab(root, 'missoes').click();
+    expect(panel(root, 'missoes').hidden).toBe(false);
+    expect(panel(root, 'config').hidden).toBe(true);
+    tab(root, 'exportar').click();
+    expect(panel(root, 'exportar').hidden).toBe(false);
+    expect(createMap).not.toHaveBeenCalled();
+  });
+
+  it('tem as 4 abas em pt na ordem', () => {
+    createShell(root, { getToken: () => null, createMap: vi.fn() });
+    const labels = [...root.querySelectorAll('nav button')].map((b) => b.textContent);
+    expect(labels).toEqual([t.tabMapa, t.tabMissoes, t.tabExportar, t.tabConfig]);
+  });
+
+  it('com token cria o mapa uma única vez, mesmo trocando de abas', async () => {
+    const { map } = fakeMap();
+    const createMap = vi.fn().mockResolvedValue(map);
+    createShell(root, { getToken: () => 'pk.ok', createMap });
+    await flush();
+    expect(tab(root, 'mapa').getAttribute('aria-selected')).toBe('true');
+    for (const n of ['config', 'mapa', 'missoes', 'mapa', 'exportar', 'mapa']) tab(root, n).click();
+    await flush();
+    expect(createMap).toHaveBeenCalledTimes(1);
+    expect(createMap.mock.calls[0][1]).toBe('pk.ok');
+    expect(panel(root, 'mapa').contains(createMap.mock.calls[0][0])).toBe(true);
+    expect(map.resize).toHaveBeenCalled();
+  });
+
+  it('erro 401 do mapa mostra erroTokenInvalido e vai para Configurações', async () => {
+    const { map, handlers } = fakeMap();
+    createShell(root, { getToken: () => 'pk.ruim', createMap: vi.fn().mockResolvedValue(map) });
+    await flush();
+    handlers.error({ error: { status: 401, message: 'Unauthorized' } });
+    expect(tab(root, 'config').getAttribute('aria-selected')).toBe('true');
+    expect(panel(root, 'config').textContent).toContain(t.erroTokenInvalido);
+  });
+
+  it('também trata 403 e mensagem Unauthorized; ignora outros erros', async () => {
+    const { map, handlers } = fakeMap();
+    createShell(root, { getToken: () => 'pk.x', createMap: vi.fn().mockResolvedValue(map) });
+    await flush();
+    handlers.error({ error: { status: 404, message: 'tile not found' } });
+    expect(tab(root, 'mapa').getAttribute('aria-selected')).toBe('true');
+    handlers.error({ error: { message: 'Unauthorized: bad token' } });
+    expect(tab(root, 'config').getAttribute('aria-selected')).toBe('true');
+    tab(root, 'mapa').click();
+    handlers.error({ error: { status: 403 } });
+    expect(tab(root, 'config').getAttribute('aria-selected')).toBe('true');
+  });
+
+  it('salvar token válido sem mapa cria o mapa e abre a aba Mapa', async () => {
+    const { map } = fakeMap();
+    const createMap = vi.fn().mockResolvedValue(map);
+    createShell(root, { getToken: () => null, createMap });
+    const input = panel(root, 'config').querySelector('input') as HTMLInputElement;
+    input.value = 'pk.novo.token';
+    (panel(root, 'config').querySelector('button') as HTMLButtonElement).click();
+    await flush();
+    expect(createMap).toHaveBeenCalledTimes(1);
+    expect(tab(root, 'mapa').getAttribute('aria-selected')).toBe('true');
+  });
+
+  it('salvar token com mapa já existente recarrega a página', async () => {
+    const { map } = fakeMap();
+    const reload = vi.fn();
+    const createMap = vi.fn().mockResolvedValue(map);
+    createShell(root, { getToken: () => 'pk.velho', createMap, reload });
+    await flush();
+    tab(root, 'config').click();
+    const input = panel(root, 'config').querySelector('input') as HTMLInputElement;
+    input.value = 'pk.novo';
+    (panel(root, 'config').querySelector('button') as HTMLButtonElement).click();
+    expect(reload).toHaveBeenCalledTimes(1);
+    expect(createMap).toHaveBeenCalledTimes(1);
+  });
+
+  it('falha ao criar o mapa mostra erroMapaCarga em Configurações sem derrubar o app', async () => {
+    createShell(root, { getToken: () => 'pk.x', createMap: vi.fn().mockRejectedValue(new Error('webgl')) });
+    await flush();
+    expect(panel(root, 'config').textContent).toContain(t.erroMapaCarga);
+    expect(tab(root, 'missoes')).toBeTruthy();
+  });
+});
