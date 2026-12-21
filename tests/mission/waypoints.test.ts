@@ -28,6 +28,13 @@ describe('buildWaypoints', () => {
     expect(path.points[1].pos).toEqual(c2);
     expect(path.photoIntervalM).toBeNull();
   });
+  test('copia só type e value das ações (sem campos extras, sem alias)', () => {
+    const src = { type: 'esperar', value: 3, extra: 'x' } as unknown as Wps[number]['actions'][number];
+    const path = ok(buildWaypoints([wp([src, { type: 'foto' }]), wp([], 40, c2)], p));
+    expect(path.points[0].actions[0]).toEqual({ type: 'esperar', value: 3 });
+    expect(path.points[0].actions[0]).not.toBe(src);
+    expect(Object.keys(path.points[0].actions[1])).toEqual(['type']);
+  });
   test('heading null sem girar; gimbal padrão sem inclinarCamera', () => {
     const pt = ok(buildWaypoints([wp([{ type: 'foto' }]), wp([])], p)).points[0];
     expect(pt.headingDeg).toBeNull();

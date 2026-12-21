@@ -52,7 +52,7 @@ export function buildWaypoints(wps: Mission['waypoints'], p: MissionParams): Bui
       altitudeM: w.altitudeM,
       headingDeg,
       gimbalPitchDeg,
-      actions: actions.map((a) => ({ ...a })),
+      actions: actions.map((a): WaypointAction => (a.value === undefined ? { type: a.type } : { type: a.type, value: a.value })),
     });
   }
   return { ok: true, path: { points, photoIntervalM: null } };
