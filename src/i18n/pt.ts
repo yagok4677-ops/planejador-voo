@@ -108,6 +108,10 @@ export const t = {
   statFotos: 'Fotos',
   statTempo: 'Tempo',
   statBaterias: 'Baterias',
+  statTerreno: 'Altura sobre o terreno',
+  terrenoNaoConferida: 'não conferida — abra a Prévia 3D',
+  terrenoOk: 'OK',
+  terrenoAvisos: (n: number): string => `${n} ${n === 1 ? 'aviso' : 'avisos'} — veja a Prévia 3D`,
   parteXdeN: (x: number, n: number, min: string): string => `Parte ${x} de ${n}: ${min} min`,
   avisoParteExcedeBateria: (n: number, min: number): string =>
     `A parte ${n} leva ${new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(min)} min e passa do tempo de uma bateria. Reduza a área ou aumente a velocidade.`,

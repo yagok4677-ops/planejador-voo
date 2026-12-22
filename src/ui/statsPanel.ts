@@ -1,5 +1,6 @@
 import { t } from '../i18n/pt';
 import { deriveView, type FlightLimits } from './derive';
+import { groundSignature, groundStatus, type GroundCheck } from './groundCheck';
 import { flightLimits, onFlightSettingsChange } from './settings';
 import { fmtArea, fmtGsd, fmtInt, fmtLength, fmtMinutes, fmtMinutesNum } from './format';
 import type { MissionStore } from './state';
@@ -7,6 +8,8 @@ import type { MissionStore } from './state';
 export interface StatsPanelDeps {
   /** Limites de voo (bateria das Configurações); padrão = flightLimits(). */
   getLimits?: () => FlightLimits;
+  /** Conferência de altura sobre o terreno publicada pela Prévia 3D. Ausente → "não conferida". */
+  groundCheck?: GroundCheck;
 }
 
 /** Painel de números: GSD, área, comprimento, fotos, tempo, baterias e partes. */
@@ -25,6 +28,10 @@ export function renderStatsPanel(el: HTMLElement, store: MissionStore, deps: Sta
       return;
     }
     const s = v.stats;
+    const ground = groundStatus(deps.groundCheck?.get() ?? null, groundSignature(v.parts, store.get().takeoff));
+    const groundText =
+      ground.kind === 'ok' ? t.terrenoOk : ground.kind === 'avisos' ? t.terrenoAvisos(ground.n) : t.terrenoNaoConferida;
+    const groundClass = ground.kind === 'ok' ? 'ok' : ground.kind === 'avisos' ? 'perigo' : 'pendente';
     const dl = document.createElement('dl');
     const rows: [string, string, string][] = [
       ['gsd', t.statGsd, fmtGsd(s.gsdCm)],
@@ -33,6 +40,7 @@ export function renderStatsPanel(el: HTMLElement, store: MissionStore, deps: Sta
       ['fotos', t.statFotos, fmtInt(s.photos)],
       ['tempo', t.statTempo, fmtMinutes(s.minutes)],
       ['baterias', t.statBaterias, fmtInt(v.batteries)],
+      ['terreno', t.statTerreno, groundText],
     ];
     for (const [key, label, value] of rows) {
       const div = document.createElement('div');
@@ -41,6 +49,10 @@ export function renderStatsPanel(el: HTMLElement, store: MissionStore, deps: Sta
       const dd = document.createElement('dd');
       dd.dataset.stat = key;
       dd.textContent = value;
+      if (key === 'terreno') {
+        dd.classList.add('terreno', groundClass);
+        if (ground.kind === 'avisos') dd.setAttribute('role', 'alert');
+      }
       div.append(dt, dd);
       dl.append(div);
     }
@@ -75,4 +87,5 @@ export function renderStatsPanel(el: HTMLElement, store: MissionStore, deps: Sta
   refresh();
   store.onMissionChange(refresh);
   onFlightSettingsChange(refresh);
+  deps.groundCheck?.onChange(refresh);
 }

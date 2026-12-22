@@ -2,6 +2,7 @@ import { t } from '../i18n/pt';
 import { createPlaybackClock, warningText, type PreviewWarning } from '../map/previewMath';
 import type { FlightPath, LngLat } from '../mission/types';
 import { deriveView, type FlightLimits } from './derive';
+import { groundSignature, type GroundCheck } from './groundCheck';
 import { flightLimits, onFlightSettingsChange } from './settings';
 import { button, para } from './fields';
 import { fmtClock } from './format';
@@ -38,6 +39,8 @@ export interface PreviewControlsDeps {
   debounceMs?: number;
   /** Limites de voo (bateria das Configurações); padrão = flightLimits(). */
   getLimits?: () => FlightLimits;
+  /** Onde publicar os avisos de altura (painel de números mostra "conferida/não conferida"). */
+  groundCheck?: GroundCheck;
 }
 
 const SPEEDS = [1, 2, 5, 10] as const;
@@ -183,6 +186,7 @@ export function renderPreviewControls(el: HTMLElement, store: MissionStore, deps
       return;
     }
     terrainKey = r.terrainKey;
+    deps.groundCheck?.publish(groundSignature(v.parts, m.takeoff), r.warnings.length);
     clock.setDuration(r.durationSec);
     if (!keepTime) resetClock();
     avisos.textContent = '';

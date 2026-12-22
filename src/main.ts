@@ -8,6 +8,7 @@ import { renderPlannerSheet } from './ui/plannerSheet';
 import { renderInstallHint } from './ui/installHint';
 import { renderOfflineBanner, watchConnectivity } from './ui/offline';
 import { renderPreviewControls, type PreviewBackend } from './ui/previewControls';
+import { createGroundCheck } from './ui/groundCheck';
 import { getToken } from './ui/settings';
 import { createShell } from './ui/shell';
 import { createMissionStore, missionAnchor, newMission } from './ui/state';
@@ -40,8 +41,11 @@ async function start(app: HTMLElement): Promise<void> {
     },
   });
 
+  // a prévia 3D confere a altura sobre o terreno; o painel de números mostra se foi conferida
+  const groundCheck = createGroundCheck();
   renderPlannerSheet(shell.panel('mapa'), store, {
-    mountPreview: (el) => renderPreviewControls(el, store, { getBackend: () => previewBackend }),
+    groundCheck,
+    mountPreview: (el) => renderPreviewControls(el, store, { getBackend: () => previewBackend, groundCheck }),
   });
   const offline = renderOfflineBanner(shell.panel('mapa'));
   watchConnectivity((online) => offline.set(online));

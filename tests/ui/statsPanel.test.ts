@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it } from 'vitest';
 import { setBatteryMinutes } from '../../src/ui/settings';
+import { createGroundCheck, groundSignature, type GroundCheck } from '../../src/ui/groundCheck';
 import { MINI5PRO } from '../../src/drone/mini5pro';
 import { renderStatsPanel } from '../../src/ui/statsPanel';
 import { createMissionStore, newMission } from '../../src/ui/state';
@@ -14,10 +15,10 @@ import type { LngLat, Mission } from '../../src/mission/types';
 
 const c: LngLat = [-44.2, -2.55];
 const area = (sideM: number): Mission => ({ ...newMission('area'), polygon: quadradoDeLado(sideM, c) });
-const setup = (m: Mission) => {
+const setup = (m: Mission, groundCheck?: GroundCheck) => {
   const el = document.createElement('div');
   const store = createMissionStore(m);
-  renderStatsPanel(el, store);
+  renderStatsPanel(el, store, { groundCheck });
   const stat = (k: string) => (el.querySelector(`[data-stat="${k}"]`) as HTMLElement | null)?.textContent ?? null;
   return { el, store, stat };
 };
@@ -113,5 +114,32 @@ describe('painel de números', () => {
     expect(stat('baterias')).toBe(String(v20.parts.length));
     setBatteryMinutes(10);
     expect(stat('baterias')).toBe(String(v10.parts.length));
+  });
+  it('altura sobre o terreno: "não conferida" até a prévia 3D rodar; depois OK ou N avisos; volta a "não conferida" se a rota mudar', () => {
+    const gc = createGroundCheck();
+    const m = { ...area(100), takeoff: c, takeoffAuto: false };
+    const { stat, store, el } = setup(m, gc);
+    const dd = () => el.querySelector('[data-stat="terreno"]') as HTMLElement;
+    expect(el.textContent).toContain(t.statTerreno);
+    expect(t.statTerreno).toBe('Altura sobre o terreno');
+    expect(stat('terreno')).toBe(t.terrenoNaoConferida);
+    expect(t.terrenoNaoConferida).toBe('não conferida — abra a Prévia 3D');
+    expect(dd().classList.contains('pendente')).toBe(true);
+    const v = deriveView(store.get());
+    if (!v.ok) throw new Error(v.error);
+    gc.publish(groundSignature(v.parts, store.get().takeoff), 0);
+    expect(stat('terreno')).toBe(t.terrenoOk);
+    expect(dd().classList.contains('ok')).toBe(true);
+    gc.publish(groundSignature(v.parts, store.get().takeoff), 2);
+    expect(stat('terreno')).toBe(t.terrenoAvisos(2));
+    expect(t.terrenoAvisos(2)).toBe('2 avisos — veja a Prévia 3D');
+    expect(t.terrenoAvisos(1)).toBe('1 aviso — veja a Prévia 3D');
+    expect(dd().classList.contains('perigo')).toBe(true);
+    store.update((x) => ({ ...x, params: { ...x.params, altitudeM: 60 } }));
+    expect(stat('terreno')).toBe(t.terrenoNaoConferida);
+  });
+  it('sem estado da prévia (dependência ausente) → "não conferida"', () => {
+    const { stat } = setup(area(100));
+    expect(stat('terreno')).toBe(t.terrenoNaoConferida);
   });
 });

@@ -1,6 +1,7 @@
 import { t } from '../i18n/pt';
 import { renderModePanel } from './modePanel';
 import { renderParamsPanel, type ParamsPanelDeps } from './paramsPanel';
+import type { GroundCheck } from './groundCheck';
 import type { MissionStore } from './state';
 import { renderStatsPanel } from './statsPanel';
 import { renderWaypointsPanel } from './waypointsPanel';
@@ -10,6 +11,8 @@ type SheetTab = 'modo' | 'parametros' | 'numeros';
 export interface PlannerSheetDeps extends ParamsPanelDeps {
   /** Monta os controles da prévia 3D (ficam visíveis mesmo com o painel recolhido). */
   mountPreview?: (el: HTMLElement) => void;
+  /** Conferência de altura sobre o terreno (publicada pela prévia, mostrada em Números). */
+  groundCheck?: GroundCheck;
 }
 
 /** Painel inferior recolhível sobre o mapa: Modo · Parâmetros · Números. */
@@ -57,7 +60,7 @@ export function renderPlannerSheet(container: HTMLElement, store: MissionStore, 
   bodies.get('parametros')!.append(params, wps);
   renderParamsPanel(params, store, deps);
   renderWaypointsPanel(wps, store);
-  renderStatsPanel(bodies.get('numeros')!, store);
+  renderStatsPanel(bodies.get('numeros')!, store, { groundCheck: deps.groundCheck });
 
   function select(name: SheetTab): void {
     for (const [n, b] of bodies) b.hidden = n !== name;

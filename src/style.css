@@ -65,6 +65,10 @@ input:disabled { opacity: 0.5; }
 .painel-numeros dd { margin: 2px 0 0; font-size: 22px; font-weight: 700; }
 .painel-numeros .partes { margin: 12px 0 0; padding-left: 20px; }
 .erro, .aviso-bateria, .aviso-decolagem { color: var(--danger); font-weight: 700; }
+.painel-numeros dd.terreno { font-size: 16px; }
+.painel-numeros dd.terreno.pendente { color: var(--warn); }
+.painel-numeros dd.terreno.ok { color: var(--ok); }
+.painel-numeros dd.terreno.perigo { color: var(--danger); }
 
 .painel-waypoints h3 { margin: 16px 0 6px; }
 .pontos { padding-left: 0; list-style: none; }

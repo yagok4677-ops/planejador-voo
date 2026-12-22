@@ -4,6 +4,8 @@ import { renderPreviewControls, type PreviewBackend } from '../../src/ui/preview
 import { createMissionStore, newMission } from '../../src/ui/state';
 import { t } from '../../src/i18n/pt';
 import { setBatteryMinutes } from '../../src/ui/settings';
+import { createGroundCheck, groundSignature, groundStatus, type GroundCheck } from '../../src/ui/groundCheck';
+import { deriveView } from '../../src/ui/derive';
 import type { LngLat, Mission } from '../../src/mission/types';
 
 const a: LngLat = [-44.2, -2.55];
@@ -38,10 +40,10 @@ function fakeBackend(over: Partial<Record<keyof PreviewBackend, unknown>> = {}) 
   return { be, fireIdle: () => idle?.(), setKey: (k: string) => (key = k), hasIdle: () => idle !== null };
 }
 
-function setup(backend: PreviewBackend | null, m: Mission = mission()) {
+function setup(backend: PreviewBackend | null, m: Mission = mission(), groundCheck?: GroundCheck) {
   const el = document.createElement('div');
   const store = createMissionStore(m);
-  renderPreviewControls(el, store, { getBackend: () => backend, now: () => Date.now() });
+  renderPreviewControls(el, store, { getBackend: () => backend, now: () => Date.now(), groundCheck });
   const q = <T extends HTMLElement>(sel: string) => el.querySelector(sel) as T;
   const toggle = q<HTMLButtonElement>('button.previa-toggle');
   const play = q<HTMLButtonElement>('[data-acao="play"]');
@@ -268,5 +270,27 @@ describe('controles da prévia 3D', () => {
     vi.advanceTimersByTime(300);
     expect(be.show).toHaveBeenCalledTimes(2);
     localStorage.clear();
+  });
+  it('publica os avisos da prévia para o painel de números (assinatura da rota atual)', () => {
+    const gc = createGroundCheck();
+    const { be } = fakeBackend({
+      show: vi.fn(() => ({ durationSec: 10, terrainKey: 'x', warnings: [{ kind: 'semRelevo' as const }] })),
+    });
+    const u = setup(be, mission(), gc);
+    const sig = () => {
+      const v = deriveView(u.store.get());
+      if (!v.ok) throw new Error(v.error);
+      return groundSignature(v.parts, u.store.get().takeoff);
+    };
+    expect(gc.get()).toBeNull();
+    u.toggle.click();
+    expect(groundStatus(gc.get(), sig())).toEqual({ kind: 'avisos', n: 1 });
+  });
+  it('camada recusada: não publica conferência', () => {
+    const gc = createGroundCheck();
+    const { be } = fakeBackend({ show: vi.fn(() => ({ durationSec: 10, warnings: [], terrainKey: 'x', error: t.erroPrevia3d })) });
+    const u = setup(be, mission(), gc);
+    u.toggle.click();
+    expect(gc.get()).toBeNull();
   });
 });
