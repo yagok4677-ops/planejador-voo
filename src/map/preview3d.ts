@@ -4,7 +4,18 @@ import type { FlightPath, LngLat } from '../mission/types';
 import type { PreviewBackend, PreviewPlayback } from '../ui/previewControls';
 import { PART_COLORS } from './draw';
 import { groundElevation } from './map';
-import { dronePositionAt, pathDurationSec, previewWarnings, terrainSignature, toWorldPoints, type PreviewWarning } from './previewMath';
+import { t } from '../i18n/pt';
+import {
+  dronePositionAt,
+  fullTrack,
+  pathDurationSec,
+  previewWarnings,
+  segmentLeg,
+  terrainSignature,
+  toWorldPoints,
+  type FullTrackPoint,
+  type PreviewWarning,
+} from './previewMath';
 
 /**
  * Prévia 3D: camada custom three.js (padrão do exemplo oficial Mapbox "Add a 3D model with three.js").
@@ -15,6 +26,7 @@ import { dronePositionAt, pathDurationSec, previewWarnings, terrainSignature, to
 
 const LAYER_ID = 'previa-3d';
 const GROUND_LINE_COLOR = 0xffffff;
+const LEG_COLOR = '#9ca3af';
 const WARNING_COLOR = 0xff2d2d;
 const DRONE_COLOR = 0xffffff;
 const DRONE_MIN_RADIUS_M = 3;
@@ -26,10 +38,20 @@ const renderers = new WeakMap<mapboxgl.Map, THREE.WebGLRenderer>();
 /** Adição pendente (estilo ainda carregando), para hidePreview cancelar. */
 const pending = new WeakMap<mapboxgl.Map, () => void>();
 
+/** Estilo do mapa já carregou (style.load). isStyleLoaded() não serve: fica false enquanto há tiles carregando. */
+const styleReady = new WeakMap<mapboxgl.Map, boolean>();
+function watchStyle(map: mapboxgl.Map): void {
+  if (styleReady.has(map)) return;
+  styleReady.set(map, map.isStyleLoaded());
+  map.on('style.load', () => styleReady.set(map, true));
+}
+
 export interface ShowResult {
   durationSec: number;
   warnings: PreviewWarning[];
   terrainKey: string;
+  /** Texto pt se a camada não pôde ser adicionada ao mapa. */
+  error?: string;
 }
 
 /** Desenha (ou troca) a prévia 3D. Idempotente: chamar de novo substitui a cena anterior. */
@@ -37,27 +59,42 @@ export function showPreview(map: mapboxgl.Map, parts: FlightPath[], takeoff: Lng
   const ground = (p: LngLat): number | null => groundElevation(map, p);
   const takeoffElev = ground(takeoff);
   // cota da decolagem desconhecida: desenha a partir de 0 m, e a lista mostra o aviso "relevo não carregado"
-  const points = toWorldPoints(parts, takeoffElev ?? 0);
+  const elev = takeoffElev ?? 0;
+  const points = toWorldPoints(parts, elev);
+  const track = fullTrack(parts, takeoff, elev);
   const warnings = previewWarnings(parts, takeoff, ground);
-  const durationSec = pathDurationSec(points, playback.speedMs);
+  const durationSec = pathDurationSec(track, playback.speedMs);
   const terrainKey = terrainSignature(parts, takeoff, ground);
+  const result: ShowResult = { durationSec, warnings, terrainKey };
 
   hidePreview(map);
   if (points.length > 0) {
-    const layer = buildLayer(map, parts, points, warnings, takeoffElev ?? 0, ground, playback);
+    const layer = buildLayer(map, parts, points, track, warnings, elev, ground, playback);
     const add = (): void => {
       pending.delete(map);
       if (!map.getLayer(LAYER_ID)) map.addLayer(layer);
     };
-    // isStyleLoaded() fica false enquanto há tiles carregando; addLayer só falha se o estilo em si não carregou
-    try {
-      add();
-    } catch {
-      pending.set(map, add);
-      map.once('style.load', add);
+    if (!(styleReady.get(map) ?? map.isStyleLoaded())) {
+      // estilo ainda carregando: adiciona quando terminar
+      const later = (): void => {
+        try {
+          add();
+        } catch (e) {
+          console.error('prévia 3D', e);
+        }
+      };
+      pending.set(map, later);
+      map.once('style.load', later);
+    } else {
+      try {
+        add();
+      } catch (e) {
+        console.error('prévia 3D', e);
+        result.error = t.erroPrevia3d;
+      }
     }
   }
-  return { durationSec, warnings, terrainKey };
+  return result;
 }
 
 /** Remove a prévia 3D (e libera geometrias/materiais). Idempotente. */
@@ -72,6 +109,7 @@ export function hidePreview(map: mapboxgl.Map): void {
 
 /** Liga a prévia aos controles (src/ui/previewControls.ts). */
 export function createPreviewBackend(map: mapboxgl.Map): PreviewBackend {
+  watchStyle(map);
   return {
     show: (parts, takeoff, playback) => showPreview(map, parts, takeoff, playback),
     terrainKey: (parts, takeoff) => terrainSignature(parts, takeoff, (p) => groundElevation(map, p)),
@@ -89,6 +127,7 @@ function buildLayer(
   map: mapboxgl.Map,
   parts: FlightPath[],
   points: { pos: LngLat; absAltM: number; part: number; index: number }[],
+  track: FullTrackPoint[],
   warnings: PreviewWarning[],
   takeoffElev: number,
   ground: (p: LngLat) => number | null,
@@ -123,6 +162,16 @@ function buildLayer(
     add(new THREE.Line(geo, mat));
   });
 
+  // ida e volta da decolagem (subida vertical + voo reto): linha cinza
+  const legSegs: THREE.Vector3[] = [];
+  for (let i = 0; i + 1 < track.length; i++) {
+    if (track[i].part !== track[i + 1].part || segmentLeg(track, i) === 'rota') continue;
+    legSegs.push(local(track[i].pos, track[i].absAltM), local(track[i + 1].pos, track[i + 1].absAltM));
+  }
+  if (legSegs.length) {
+    add(new THREE.LineSegments(keep(new THREE.BufferGeometry().setFromPoints(legSegs)), keep(new THREE.LineBasicMaterial({ color: LEG_COLOR }))));
+  }
+
   // linhas verticais finas até o chão, em cada ponto
   const verticals: THREE.Vector3[] = [];
   for (const x of points) {
@@ -141,7 +190,8 @@ function buildLayer(
   const warnMeshes: THREE.Mesh[] = [];
   for (const w of warnings) {
     if (w.kind === 'semRelevo') continue;
-    const x = points.find((q) => q.part === w.part && q.index === w.index);
+    // aviso num ponto: no ponto; aviso num trecho: na amostra mais baixa
+    const x = 'index' in w ? points.find((q) => q.part === w.part && q.index === w.index) : w;
     if (!x) continue;
     const mesh = new THREE.Mesh(sphere, warnMat);
     mesh.position.copy(local(x.pos, x.absAltM));
@@ -149,10 +199,9 @@ function buildLayer(
     add(mesh);
   }
 
-  // drone: esfera clara que percorre a rota
+  // drone: esfera clara que percorre o trajeto (com ida, volta e esperas)
   const drone = new THREE.Mesh(sphere, keep(new THREE.MeshBasicMaterial({ color: DRONE_COLOR })));
   add(drone);
-  const track = points.map((x) => ({ pos: x.pos, absAltM: x.absAltM }));
 
   return {
     id: LAYER_ID,

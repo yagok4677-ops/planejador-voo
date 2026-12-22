@@ -14,7 +14,11 @@ export interface PreviewPlayback {
 }
 export interface PreviewBackend {
   /** Desenha (ou redesenha) a rota 3D. Não mexe no tempo. */
-  show(parts: FlightPath[], takeoff: LngLat, playback: PreviewPlayback): { durationSec: number; warnings: PreviewWarning[]; terrainKey: string };
+  show(
+    parts: FlightPath[],
+    takeoff: LngLat,
+    playback: PreviewPlayback,
+  ): { durationSec: number; warnings: PreviewWarning[]; terrainKey: string; error?: string };
   /** Assinatura atual das cotas do terreno (para saber se o relevo carregou/mudou). */
   terrainKey(parts: FlightPath[], takeoff: LngLat): string;
   hide(): void;
@@ -79,7 +83,8 @@ export function renderPreviewControls(el: HTMLElement, store: MissionStore, deps
   tempo.setAttribute('aria-label', t.rotuloTempoPrevia);
   controles.append(play, speeds, vista, tempo);
 
-  painel.append(erro, avisosBox, controles);
+  const nota = para('dica previa-nota', t.notaIdaVolta);
+  painel.append(erro, avisosBox, nota, controles);
   el.append(toggle, painel);
 
   let on = false;
@@ -141,6 +146,7 @@ export function renderPreviewControls(el: HTMLElement, store: MissionStore, deps
     erro.textContent = text;
     erro.hidden = false;
     controles.hidden = true;
+    nota.hidden = true;
     avisos.textContent = '';
     terrainKey = null;
     clock.setDuration(0);
@@ -167,6 +173,11 @@ export function renderPreviewControls(el: HTMLElement, store: MissionStore, deps
       return;
     }
     const r = be.show(v.parts, m.takeoff, { speedMs: m.params.speedMs, timeSec: () => clock.timeSec(), isPlaying: () => clock.isPlaying() });
+    if (r.error) {
+      be.hide();
+      showError(r.error);
+      return;
+    }
     terrainKey = r.terrainKey;
     clock.setDuration(r.durationSec);
     if (!keepTime) resetClock();
@@ -179,6 +190,7 @@ export function renderPreviewControls(el: HTMLElement, store: MissionStore, deps
     erro.hidden = true;
     erro.textContent = '';
     controles.hidden = false;
+    nota.hidden = false;
     refreshTime();
     be.repaint();
   }

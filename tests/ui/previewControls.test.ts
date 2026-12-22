@@ -234,4 +234,29 @@ describe('controles da prévia 3D', () => {
     expect(f.be.show).toHaveBeenCalledTimes(2);
     expect(u.tempo.textContent).toBe('0:02 / 4:10');
   });
+
+  it('nota: ida e volta da decolagem incluídas (só quando a prévia está desenhada)', () => {
+    const { be } = fakeBackend();
+    const u = setup(be);
+    u.toggle.click();
+    const nota = u.el.querySelector('.previa-nota') as HTMLElement;
+    expect(nota.textContent).toBe(t.notaIdaVolta);
+    expect(nota.textContent).toBe('Ida e volta da decolagem incluídas (modelo: subida vertical e voo reto)');
+    expect(nota.hidden).toBe(false);
+    u.store.update((m) => ({ ...m, waypoints: m.waypoints.slice(0, 1) }));
+    vi.advanceTimersByTime(300);
+    expect(nota.hidden).toBe(true);
+  });
+
+  it('mapa recusou a camada 3D: mostra o erro em vez de esperar para sempre', () => {
+    const { be } = fakeBackend({
+      show: vi.fn(() => ({ durationSec: 10, warnings: [], terrainKey: 'x', error: t.erroPrevia3d })),
+    });
+    const u = setup(be);
+    u.toggle.click();
+    expect(u.erro.hidden).toBe(false);
+    expect(u.erro.textContent).toBe(t.erroPrevia3d);
+    expect(u.controles.hidden).toBe(true);
+  });
 });
+

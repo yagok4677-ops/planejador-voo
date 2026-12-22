@@ -129,12 +129,16 @@ export const t = {
   rotuloTempoPrevia: 'Tempo da prévia',
   avisoSemRelevo:
     'Relevo ainda não carregado em algum ponto: não dá para conferir a altura sobre o terreno. Aproxime o mapa da rota e espere o relevo carregar.',
-  avisoPontoBaixo: (parte: number, ponto: number, m: number): string => `Parte ${parte}, ponto ${ponto}: só ${m} m acima do terreno`,
-  avisoPontoAbaixoTerreno: (parte: number, ponto: number, m: number): string =>
-    `Parte ${parte}, ponto ${ponto}: ${m} m ABAIXO do terreno — o drone bateria aqui`,
-  avisoPontoAlto: (parte: number, ponto: number, m: number, max: number): string =>
-    `Parte ${parte}, ponto ${ponto}: ${m} m acima da decolagem, acima de ${max} m`,
-  avisoPontoAlturaInvalida: (parte: number, ponto: number): string => `Parte ${parte}, ponto ${ponto}: altura inválida`,
+  localPonto: (parte: number, ponto: number): string => `Parte ${parte}, ponto ${ponto}`,
+  localTrecho: (parte: number, a: number, b: number): string => `Parte ${parte}, entre os pontos ${a} e ${b}`,
+  localIda: (parte: number): string => `Parte ${parte}, ida da decolagem`,
+  localVolta: (parte: number): string => `Parte ${parte}, volta para a decolagem`,
+  sufixoSoAcima: (m: number): string => `só ${m} m acima do terreno`,
+  sufixoAbaixoTerreno: (m: number): string => `${m} m ABAIXO do terreno — o drone bateria aqui`,
+  sufixoAcimaMax: (m: number, max: number): string => `${m} m acima da decolagem, acima de ${max} m`,
+  sufixoAlturaInvalida: 'altura inválida',
+  notaIdaVolta: 'Ida e volta da decolagem incluídas (modelo: subida vertical e voo reto)',
+  erroPrevia3d: 'Não foi possível desenhar a prévia 3D no mapa. Recarregue o app e tente de novo.',
   previaSemMapa: 'O mapa não está disponível. Cole o token do Mapbox em Configurações para ver a prévia 3D.',
   previaSemDecolagem: 'Marque o ponto de decolagem para ver a prévia 3D.',
 } as const;
