@@ -4,6 +4,7 @@ import { newMission } from '../../src/ui/state';
 import { buildArea } from '../../src/mission/area';
 import { missionStats } from '../../src/mission/stats';
 import { partSeconds } from '../../src/mission/legs';
+import { MINI5PRO } from '../../src/drone/mini5pro';
 import { t } from '../../src/i18n/pt';
 import { quadradoDeLado } from '../helpers/geo';
 import type { LngLat, Mission } from '../../src/mission/types';
@@ -49,6 +50,14 @@ describe('deriveView', () => {
     expect(sec).toBeGreaterThan((40 + 60 + 100) / 3);
     expect(v.partMinutes[0] * 60).toBeCloseTo(sec, 6);
     expect(v.stats.minutes * 60).toBeCloseTo(sec, 6);
+  });
+  test('bateria configurável: 10 min → mais partes, cada uma ≤ 10 min', () => {
+    const m = area(1000);
+    const v20 = deriveView(m);
+    const v10 = deriveView(m, { ...MINI5PRO, batteryMinutes: 10 });
+    if (!v20.ok || !v10.ok) throw new Error('falhou');
+    expect(v10.parts.length).toBeGreaterThan(v20.parts.length);
+    for (const min of v10.partMinutes) expect(min).toBeLessThanOrEqual(10 + 1e-6);
   });
   test('sem polígono → erro em pt', () => {
     expect(deriveView(newMission('area'))).toEqual({ ok: false, error: t.erroSemPoligono });

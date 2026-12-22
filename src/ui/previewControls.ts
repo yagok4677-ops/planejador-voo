@@ -1,7 +1,8 @@
 import { t } from '../i18n/pt';
 import { createPlaybackClock, warningText, type PreviewWarning } from '../map/previewMath';
 import type { FlightPath, LngLat } from '../mission/types';
-import { deriveView } from './derive';
+import { deriveView, type FlightLimits } from './derive';
+import { flightLimits, onFlightSettingsChange } from './settings';
 import { button, para } from './fields';
 import { fmtClock } from './format';
 import type { MissionStore } from './state';
@@ -35,6 +36,8 @@ export interface PreviewControlsDeps {
   getBackend(): PreviewBackend | null;
   now?: () => number;
   debounceMs?: number;
+  /** Limites de voo (bateria das Configurações); padrão = flightLimits(). */
+  getLimits?: () => FlightLimits;
 }
 
 const SPEEDS = [1, 2, 5, 10] as const;
@@ -47,6 +50,7 @@ const TICK_MS = 250;
 export function renderPreviewControls(el: HTMLElement, store: MissionStore, deps: PreviewControlsDeps): void {
   const clock = createPlaybackClock(deps.now);
   const debounceMs = deps.debounceMs ?? 300;
+  const getLimits = deps.getLimits ?? flightLimits;
 
   el.classList.add('previa');
   const toggle = button(t.botaoPrevia3d, () => setOn(!on), 'secundario previa-toggle');
@@ -161,7 +165,7 @@ export function renderPreviewControls(el: HTMLElement, store: MissionStore, deps
       return;
     }
     const m = store.get();
-    const v = deriveView(m);
+    const v = deriveView(m, getLimits());
     if (!v.ok) {
       be.hide();
       showError(v.error);
@@ -199,7 +203,7 @@ export function renderPreviewControls(el: HTMLElement, store: MissionStore, deps
     if (!on || debounce || terrainKey === null) return;
     const be = backend();
     const m = store.get();
-    const v = deriveView(m);
+    const v = deriveView(m, getLimits());
     if (!be || !v.ok || !m.takeoff) return;
     if (be.terrainKey(v.parts, m.takeoff) !== terrainKey) rebuild(true);
   }
@@ -226,7 +230,8 @@ export function renderPreviewControls(el: HTMLElement, store: MissionStore, deps
     }
   }
 
-  store.onMissionChange(() => {
+  /** A rota (ou a divisão em partes) mudou: zera o tempo e reconstrói depois de `debounceMs`. */
+  function scheduleRebuild(): void {
     if (!on) return;
     // a rota mudou: o drone não pode continuar voando a rota velha
     resetClock();
@@ -236,7 +241,10 @@ export function renderPreviewControls(el: HTMLElement, store: MissionStore, deps
       debounce = null;
       rebuild(false);
     }, debounceMs);
-  });
+  }
+  store.onMissionChange(scheduleRebuild);
+  // tempo de bateria mudou em Configurações: a divisão em partes pode ter mudado
+  onFlightSettingsChange(scheduleRebuild);
 
   setSpeed(1);
   painel.hidden = true;

@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderPreviewControls, type PreviewBackend } from '../../src/ui/previewControls';
 import { createMissionStore, newMission } from '../../src/ui/state';
 import { t } from '../../src/i18n/pt';
+import { setBatteryMinutes } from '../../src/ui/settings';
 import type { LngLat, Mission } from '../../src/mission/types';
 
 const a: LngLat = [-44.2, -2.55];
@@ -258,5 +259,14 @@ describe('controles da prévia 3D', () => {
     expect(u.erro.textContent).toBe(t.erroPrevia3d);
     expect(u.controles.hidden).toBe(true);
   });
+  it('tempo de bateria mudou em Configurações com a prévia ligada: reconstrói', () => {
+    const { be } = fakeBackend();
+    const u = setup(be);
+    u.toggle.click();
+    expect(be.show).toHaveBeenCalledTimes(1);
+    setBatteryMinutes(10);
+    vi.advanceTimersByTime(300);
+    expect(be.show).toHaveBeenCalledTimes(2);
+    localStorage.clear();
+  });
 });
-

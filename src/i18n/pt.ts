@@ -40,6 +40,10 @@ export const t = {
   rotuloToken: 'Token público do Mapbox',
   botaoSalvar: 'Salvar',
   tokenSalvo: 'Token salvo neste aparelho.',
+  rotuloBateria: 'Tempo útil por bateria (min)',
+  dicaBateria: 'Tempo de missão por bateria, já com margem para decolar e pousar com folga. A missão é dividida em partes por este tempo.',
+  erroBateria: 'Valor inválido. Use um número de 5 a 30 minutos. O tempo anterior foi mantido.',
+  bateriaSalva: 'Tempo por bateria salvo neste aparelho.',
   guiaTitulo: 'Como conseguir seu token (grátis)',
   guiaPassos: [
     'Crie uma conta grátis em mapbox.com.',

@@ -1,14 +1,21 @@
 import { t } from '../i18n/pt';
-import { deriveView } from './derive';
+import { deriveView, type FlightLimits } from './derive';
+import { flightLimits, onFlightSettingsChange } from './settings';
 import { fmtArea, fmtGsd, fmtInt, fmtLength, fmtMinutes, fmtMinutesNum } from './format';
 import type { MissionStore } from './state';
 
+export interface StatsPanelDeps {
+  /** Limites de voo (bateria das Configurações); padrão = flightLimits(). */
+  getLimits?: () => FlightLimits;
+}
+
 /** Painel de números: GSD, área, comprimento, fotos, tempo, baterias e partes. */
-export function renderStatsPanel(el: HTMLElement, store: MissionStore): void {
+export function renderStatsPanel(el: HTMLElement, store: MissionStore, deps: StatsPanelDeps = {}): void {
   el.classList.add('painel-numeros');
+  const getLimits = deps.getLimits ?? flightLimits;
   const refresh = (): void => {
     el.textContent = '';
-    const v = deriveView(store.get());
+    const v = deriveView(store.get(), getLimits());
     if (!v.ok) {
       const err = document.createElement('p');
       err.className = 'erro';
@@ -67,4 +74,5 @@ export function renderStatsPanel(el: HTMLElement, store: MissionStore): void {
   };
   refresh();
   store.onMissionChange(refresh);
+  onFlightSettingsChange(refresh);
 }

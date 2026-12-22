@@ -5,6 +5,7 @@ import { circle } from '@turf/turf';
 import { t } from '../i18n/pt';
 import type { LngLat, Mission } from '../mission/types';
 import { deriveView } from '../ui/derive';
+import { flightLimits, onFlightSettingsChange } from '../ui/settings';
 import { ORBIT_DEFAULTS, type MissionStore } from '../ui/state';
 
 /** Uma cor por parte (cíclico). */
@@ -147,7 +148,7 @@ export function attachDraw(map: mapboxgl.Map, store: MissionStore): void {
 
   function syncLayers(m: Mission): void {
     const features: GeoJSON.Feature[] = [];
-    const v = deriveView(m);
+    const v = deriveView(m, flightLimits()); // mesma divisão em partes dos Números (bateria das Configurações)
     if (v.ok) {
       v.parts.forEach((part, i) => {
         const coords = part.points.map((p) => p.pos);
@@ -219,6 +220,8 @@ export function attachDraw(map: mapboxgl.Map, store: MissionStore): void {
     // o Draw só funciona depois que o mapa carregou: a sincronização começa aqui
     sync(store.get());
     store.onMissionChange(sync);
+    // tempo de bateria mudou: as partes (cores) podem mudar
+    onFlightSettingsChange(() => syncLayers(store.get()));
   };
   if (map.loaded()) ready();
   else map.once('load', ready);

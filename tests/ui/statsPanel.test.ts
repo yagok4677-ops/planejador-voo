@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { setBatteryMinutes } from '../../src/ui/settings';
+import { MINI5PRO } from '../../src/drone/mini5pro';
 import { renderStatsPanel } from '../../src/ui/statsPanel';
 import { createMissionStore, newMission } from '../../src/ui/state';
 import { deriveView } from '../../src/ui/derive';
@@ -19,6 +21,8 @@ const setup = (m: Mission) => {
   const stat = (k: string) => (el.querySelector(`[data-stat="${k}"]`) as HTMLElement | null)?.textContent ?? null;
   return { el, store, stat };
 };
+
+beforeEach(() => localStorage.clear());
 
 describe('painel de números', () => {
   it('quadrado de 100 m: números batem com a Tarefa 5 (formato pt-BR)', () => {
@@ -99,5 +103,15 @@ describe('painel de números', () => {
     expect(w.textContent).toBe(t.avisoDecolagemLonge(fmtLength(v.takeoffFarM)));
     const { el: el2 } = setup(area(100));
     expect(el2.querySelector('.aviso-decolagem')).toBeNull();
+  });
+  it('usa o tempo de bateria das Configurações e atualiza quando ele muda', () => {
+    const m = area(1000);
+    const { stat } = setup(m);
+    const v20 = deriveView(m);
+    const v10 = deriveView(m, { ...MINI5PRO, batteryMinutes: 10 });
+    if (!v20.ok || !v10.ok) throw new Error('falhou');
+    expect(stat('baterias')).toBe(String(v20.parts.length));
+    setBatteryMinutes(10);
+    expect(stat('baterias')).toBe(String(v10.parts.length));
   });
 });
