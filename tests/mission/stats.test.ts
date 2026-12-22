@@ -12,7 +12,7 @@ const fp = (pos: LngLat, actions: FlightPoint['actions'] = []): FlightPoint => (
 const east = (eastM: number): LngLat => [c[0] + eastM / (111319.49 * Math.cos((c[1] * Math.PI) / 180)), c[1]];
 
 describe('missionStats', () => {
-  test('quadrado 100 m: ~690 m, ~2,3 min, 1 bateria, área ~10000 m²', () => {
+  test('quadrado 100 m: ~690 m, ~2,3 min, área ~10000 m²', () => {
     const poly = quadradoDeLado(100, c);
     const r = buildArea(poly, p);
     if (!r.ok) throw new Error(r.error);
@@ -20,7 +20,6 @@ describe('missionStats', () => {
     expect(s.lengthM).toBeGreaterThan(500);
     expect(s.lengthM).toBeLessThan(900);
     expect(s.minutes).toBeCloseTo(s.lengthM / 5 / 60, 6);
-    expect(s.batteries).toBe(1);
     expect(s.areaM2).toBeGreaterThan(9900);
     expect(s.areaM2).toBeLessThan(10100);
     expect(s.gsdCm).toBeCloseTo(gsdCmPerPx(p.altitudeM), 9);
@@ -53,18 +52,25 @@ describe('missionStats', () => {
     expect(com.photos).toBe(sem.photos);
     expect(com.minutes).toBeGreaterThan(sem.minutes);
   });
-  test('baterias = ceil(min/20), mínimo 1', () => {
+  test('não calcula baterias (a interface usa o número de partes da divisão)', () => {
     const path: FlightPath = { points: [fp(c), fp(east(9000))], photoIntervalM: null };
-    const s = missionStats(path, p, null);
-    expect(s.minutes).toBeCloseTo(30, 0);
-    expect(s.batteries).toBe(2);
-    expect(missionStats({ points: [fp(c)], photoIntervalM: null }, p, null).batteries).toBe(1);
+    expect('batteries' in missionStats(path, p, null)).toBe(false);
+  });
+  test('decolagem: tempo inclui subida e descida verticais a climbMs (3 m/s)', () => {
+    const path: FlightPath = { points: [fp(east(100)), fp(east(200))], photoIntervalM: null };
+    const com = missionStats(path, p, null, c);
+    expect(com.minutes * 60).toBeCloseTo(com.lengthM / 5 + (48 + 48) / 3, 3);
+  });
+  test('troca de altura entre pontos conta a subida (modelo max(horizontal, vertical))', () => {
+    const hi = { ...fp(east(101)), altitudeM: 78 };
+    const path: FlightPath = { points: [fp(c), fp(east(100)), hi], photoIntervalM: null };
+    expect(missionStats(path, p, null).minutes * 60).toBeCloseTo(100 / 5 + 30 / 3, 1);
   });
   test('altura inválida não lança', () => {
     const path: FlightPath = { points: [fp(c), fp(east(10))], photoIntervalM: null };
     expect(() => missionStats(path, { ...p, altitudeM: 0 }, null)).not.toThrow();
   });
-  test('partMinutes = tempo da parte sem decolagem', () => {
+  test('partMinutes = tempo da parte sem decolagem (com subidas entre pontos)', () => {
     const path: FlightPath = { points: [fp(c, [{ type: 'esperar', value: 60 }]), fp(east(300))], photoIntervalM: null };
     expect(partMinutes(path, p)).toBeCloseTo(300 / 5 / 60 + 1, 2);
   });

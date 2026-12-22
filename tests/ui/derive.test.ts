@@ -3,6 +3,7 @@ import { deriveView } from '../../src/ui/derive';
 import { newMission } from '../../src/ui/state';
 import { buildArea } from '../../src/mission/area';
 import { missionStats } from '../../src/mission/stats';
+import { partSeconds } from '../../src/mission/legs';
 import { t } from '../../src/i18n/pt';
 import { quadradoDeLado } from '../helpers/geo';
 import type { LngLat, Mission } from '../../src/mission/types';
@@ -22,6 +23,32 @@ describe('deriveView', () => {
     expect(v.batteries).toBe(1);
     expect(v.partMinutes[0]).toBeCloseTo(v.stats.minutes, 6);
     expect(v.budgetWarnings).toEqual([]);
+  });
+  test('tempo total = soma das partes (cada parte com sua ida, volta, subida e descida)', () => {
+    const m = area(1000, { takeoff: c, takeoffAuto: false });
+    const v = deriveView(m);
+    if (!v.ok) throw new Error(v.error);
+    expect(v.parts.length).toBeGreaterThan(1);
+    expect(v.stats.minutes).toBeCloseTo(v.partMinutes.reduce((a, b) => a + b, 0), 6);
+  });
+  test('Números, partes e orçamento usam o mesmo modelo (subida vertical a 3 m/s)', () => {
+    const m: Mission = {
+      ...newMission('waypoints'),
+      takeoff: c,
+      takeoffAuto: false,
+      waypoints: [
+        { pos: c, altitudeM: 40, actions: [] },
+        { pos: [c[0] + 0.0001, c[1]], altitudeM: 100, actions: [] },
+      ],
+    };
+    const v = deriveView(m);
+    if (!v.ok) throw new Error(v.error);
+    expect(v.parts).toHaveLength(1);
+    const sec = partSeconds(v.parts[0], m.params.speedMs, 3, c);
+    // subida 40 m + troca 60 m (horizontal ~11 m não cobre) + descida 100 m + volta ~11 m
+    expect(sec).toBeGreaterThan((40 + 60 + 100) / 3);
+    expect(v.partMinutes[0] * 60).toBeCloseTo(sec, 6);
+    expect(v.stats.minutes * 60).toBeCloseTo(sec, 6);
   });
   test('sem polígono → erro em pt', () => {
     expect(deriveView(newMission('area'))).toEqual({ ok: false, error: t.erroSemPoligono });

@@ -1,6 +1,5 @@
-import { distance } from '@turf/turf';
 import { MINI5PRO } from '../drone/mini5pro';
-import { partMinutes } from './stats';
+import { partSeconds } from './legs';
 import type { FlightPath, LngLat, MissionParams } from './types';
 
 export interface HeightWarning {
@@ -36,26 +35,22 @@ export function heightWarnings(
   return out;
 }
 
-const legM = (a: LngLat, b: LngLat): number => distance(a, b, { units: 'meters' });
-
 /**
- * Partes cujo tempo (voo + esperas + trechos decolagem→1º e último→decolagem) excede a bateria.
- * Índices 0-based.
+ * Partes cujo tempo (voo + subidas + esperas + ida e volta da decolagem com subida/descida verticais)
+ * excede a bateria. Modelo único de legs.ts. Tempo não finito → sinalizado (falha fechada). Índices 0-based.
  */
 export function partBudgetWarnings(
   parts: FlightPath[],
   p: MissionParams,
   takeoff: LngLat | null,
-  cam: { batteryMinutes: number } = MINI5PRO,
+  cam: { batteryMinutes: number; climbMs?: number } = MINI5PRO,
 ): { part: number; minutes: number }[] {
   const out: { part: number; minutes: number }[] = [];
+  const climbMs = cam.climbMs ?? MINI5PRO.climbMs;
   parts.forEach((part, partIndex) => {
-    let minutes = partMinutes(part, p);
-    const pts = part.points;
-    if (takeoff && pts.length > 0) {
-      minutes += (legM(takeoff, pts[0].pos) + legM(pts[pts.length - 1].pos, takeoff)) / p.speedMs / 60;
-    }
-    if (minutes > cam.batteryMinutes + 1e-9) out.push({ part: partIndex, minutes });
+    if (part.points.length === 0) return;
+    const minutes = partSeconds(part, p.speedMs, climbMs, takeoff) / 60;
+    if (!(minutes <= cam.batteryMinutes + 1e-9)) out.push({ part: partIndex, minutes });
   });
   return out;
 }

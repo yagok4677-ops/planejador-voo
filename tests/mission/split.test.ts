@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { splitPath } from '../../src/mission/split';
 import { partMinutes } from '../../src/mission/stats';
+import { partSeconds } from '../../src/mission/legs';
 import { defaultParams } from '../../src/mission/area';
 import { distM } from '../helpers/geo';
 import type { FlightPath, FlightPoint, LngLat } from '../../src/mission/types';
@@ -112,12 +113,27 @@ describe('splitPath', () => {
     const lim = { batteryMinutes: 5, maxWaypoints: 200 };
     expect(splitPath(path, p, lim)).toHaveLength(1);
     const far: LngLat = [c[0] + 500 / M_PER_DEG_LON, c[1] + 300 / 110574]; // meio da rota, ~300 m ao norte
+    // só os trechos horizontais (subida "instantânea"): 2 partes
+    expect(splitPath(path, p, { ...lim, climbMs: 1e9 }, far)).toHaveLength(2);
     const parts = splitPath(path, p, lim, far);
-    expect(parts.length).toBe(2);
+    expect(parts.length).toBeGreaterThanOrEqual(2);
     for (const part of parts) {
+      expect(partSeconds(part, p.speedMs, 3, far) / 60).toBeLessThanOrEqual(5 + 1e-9);
+      // os trechos horizontais da decolagem também estão contados
       const legs = distM(far, part.points[0].pos) + distM(part.points[part.points.length - 1].pos, far);
       expect(partMinutes(part, p) + legs / p.speedMs / 60).toBeLessThanOrEqual(5 + 1e-9);
     }
+  });
+  test('subida e descida verticais na decolagem contam no orçamento da parte', () => {
+    // decolagem no meio da rota: ida 250 m (50 s) + rota 500 m (100 s) + volta 250 m (50 s) = 200 s; + 32 s verticais
+    const path = line(6, 100);
+    const tk: LngLat = [c[0] + 250 / M_PER_DEG_LON, c[1]];
+    const lim = { batteryMinutes: 228 / 60, maxWaypoints: 200 };
+    const parts = splitPath(path, p, lim, tk);
+    expect(parts.length).toBe(2);
+    for (const part of parts) expect(partSeconds(part, p.speedMs, 3, tk)).toBeLessThanOrEqual(228 + 1e-6);
+    // sem a parte vertical caberia numa só: 200 s ≤ 228 s
+    expect(splitPath(path, p, { ...lim, climbMs: 1e9 }, tk)).toHaveLength(1);
   });
   test('decolagem null mantém o comportamento anterior', () => {
     expect(splitPath(line(91, 100), p, cam, null)).toHaveLength(2);

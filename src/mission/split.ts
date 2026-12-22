@@ -1,14 +1,14 @@
 import { distance } from '@turf/turf';
 import { MINI5PRO } from '../drone/mini5pro';
+import { pointWaitSeconds, segmentSeconds, takeoffLegsSeconds } from './legs';
 import type { FlightPath, FlightPoint, LngLat, MissionParams } from './types';
 
 export interface SplitLimits {
   batteryMinutes: number;
   maxWaypoints: number;
+  /** Velocidade vertical (m/s) do modelo de tempo; padrão MINI5PRO.climbMs. */
+  climbMs?: number;
 }
-
-const waitS = (pt: FlightPoint): number =>
-  pt.actions.reduce((s, a) => s + (a.type === 'esperar' && Number.isFinite(a.value) ? (a.value as number) : 0), 0);
 
 const clonePoint = (pt: FlightPoint): FlightPoint => ({
   ...pt,
@@ -26,7 +26,8 @@ const boundaryCopy = (pt: FlightPoint): FlightPoint => ({ ...clonePoint(pt), act
  * cada nova parte começa com cópia do último ponto da anterior. Um segmento que sozinho passa da bateria
  * vira parte própria (nunca é cortado ao meio, nunca gera parte vazia).
  * A cópia de fronteira não leva ações (a foto/espera original fica na parte anterior).
- * `takeoff` (4º parâmetro, opcional): o orçamento de cada parte inclui decolagem→início e fim→decolagem.
+ * `takeoff` (4º parâmetro, opcional): o orçamento de cada parte inclui decolagem→início e fim→decolagem,
+ * com a subida e a descida verticais. Tempos pelo modelo único de legs.ts (mesmo de Números e da prévia).
  */
 export function splitPath(path: FlightPath, p: MissionParams, cam: SplitLimits = MINI5PRO, takeoff: LngLat | null = null): FlightPath[] {
   const src = path.points;
@@ -36,15 +37,15 @@ export function splitPath(path: FlightPath, p: MissionParams, cam: SplitLimits =
   const maxPts = Math.max(2, Math.floor(cam.maxWaypoints));
   const parts: FlightPath[] = [];
   let cur: FlightPoint[] = [clonePoint(src[0])];
-  let minutes = waitS(src[0]) / 60;
-  const toMin = (m: number): number => m / p.speedMs / 60;
+  const climbMs = cam.climbMs ?? MINI5PRO.climbMs;
+  let minutes = pointWaitSeconds(src[0]) / 60;
 
   for (let i = 1; i < src.length; i++) {
     const prev = src[i - 1];
     const next = src[i];
-    const add = toMin(legM(prev.pos, next.pos)) + waitS(next) / 60;
-    // trechos de decolagem se a parte terminasse em `next`
-    const legs = takeoff ? toMin(legM(takeoff, cur[0].pos) + legM(next.pos, takeoff)) : 0;
+    const add = (segmentSeconds(legM(prev.pos, next.pos), next.altitudeM - prev.altitudeM, p.speedMs, climbMs) + pointWaitSeconds(next)) / 60;
+    // trechos de decolagem (com subida e descida) se a parte terminasse em `next`
+    const legs = takeoff ? takeoffLegsSeconds(takeoff, cur[0], next, p.speedMs, climbMs) / 60 : 0;
     const overBattery = minutes + add + legs > cam.batteryMinutes + 1e-9;
     const overCount = cur.length + 1 > maxPts;
     if ((overBattery || overCount) && cur.length >= 2) {

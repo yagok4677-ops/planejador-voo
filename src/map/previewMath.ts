@@ -1,6 +1,7 @@
 import { distance } from '@turf/turf';
 import { MINI5PRO } from '../drone/mini5pro';
 import { t } from '../i18n/pt';
+import { segmentSeconds } from '../mission/legs';
 import { heightWarnings } from '../mission/safety';
 import type { FlightPath, LngLat } from '../mission/types';
 
@@ -77,18 +78,23 @@ export function segmentLeg(points: readonly FullTrackPoint[], i: number): Leg {
 }
 
 interface Timeline {
-  /** Metros acumulados até a chegada no ponto i. */
-  cum: number[];
+  speedMs: number;
+  climbMs: number;
+  /** Segundos de deslocamento (sem esperas) acumulados até a chegada no ponto i. */
+  move: number[];
   /** Segundos de espera antes de chegar no ponto i (soma das esperas dos pontos anteriores). */
   waitBefore: number[];
   totalWait: number;
 }
-/** Guardado por array (a prévia chama a cada quadro). Distância 3D: horizontal pela turf + vertical. */
+/**
+ * Guardado por array (a prévia chama a cada quadro). Tempo de cada trecho pelo modelo único de
+ * legs.ts: max(horizontal ÷ velocidade, |Δaltura| ÷ climbMs) — o mesmo de Números e da divisão.
+ */
 const cache = new WeakMap<readonly TrackPoint[], Timeline>();
-function timeline(points: readonly TrackPoint[]): Timeline {
+function timeline(points: readonly TrackPoint[], speedMs: number, climbMs: number): Timeline {
   const hit = cache.get(points);
-  if (hit && hit.cum.length === points.length) return hit;
-  const cum = [0];
+  if (hit && hit.move.length === points.length && hit.speedMs === speedMs && hit.climbMs === climbMs) return hit;
+  const move = [0];
   const waitBefore = [0];
   const w = (i: number): number => {
     const v = points[i].waitSec ?? 0;
@@ -96,23 +102,23 @@ function timeline(points: readonly TrackPoint[]): Timeline {
   };
   for (let i = 1; i < points.length; i++) {
     const h = distance(points[i - 1].pos, points[i].pos, { units: 'meters' });
-    const d = Math.hypot(h, points[i].absAltM - points[i - 1].absAltM);
-    cum.push(cum[i - 1] + (Number.isFinite(d) ? d : 0));
+    const sec = segmentSeconds(h, points[i].absAltM - points[i - 1].absAltM, speedMs, climbMs);
+    move.push(move[i - 1] + (Number.isFinite(sec) ? sec : 0));
     waitBefore.push(waitBefore[i - 1] + w(i - 1));
   }
   const n = points.length;
-  const tl = { cum, waitBefore, totalWait: n ? waitBefore[n - 1] + w(n - 1) : 0 };
+  const tl = { speedMs, climbMs, move, waitBefore, totalWait: n ? waitBefore[n - 1] + w(n - 1) : 0 };
   cache.set(points, tl);
   return tl;
 }
 
 const validSpeed = (s: number): boolean => Number.isFinite(s) && s > 0;
 
-/** Tempo (s) do trajeto: deslocamento em linha reta entre pontos na velocidade dada + esperas. */
-export function pathDurationSec(points: readonly TrackPoint[], speedMs: number): number {
-  if (points.length < 2 || !validSpeed(speedMs)) return 0;
-  const tl = timeline(points);
-  return tl.cum[tl.cum.length - 1] / speedMs + tl.totalWait;
+/** Tempo (s) do trajeto: trechos pelo modelo de legs.ts (velocidade horizontal e de subida) + esperas. */
+export function pathDurationSec(points: readonly TrackPoint[], speedMs: number, climbMs: number = MINI5PRO.climbMs): number {
+  if (points.length < 2 || !validSpeed(speedMs) || !validSpeed(climbMs)) return 0;
+  const tl = timeline(points, speedMs, climbMs);
+  return tl.move[tl.move.length - 1] + tl.totalWait;
 }
 
 export interface DronePosition {
@@ -124,21 +130,26 @@ export interface DronePosition {
 }
 
 /**
- * Posição do drone no tempo `tSec`: interpolação linear em lng/lat/alt pelos metros percorridos,
+ * Posição do drone no tempo `tSec`: interpolação linear em lng/lat/alt pelo tempo do trecho,
  * parado nos pontos durante as esperas. Depois do fim fica no último ponto com done = true. Vazio → null.
  */
-export function dronePositionAt(points: readonly TrackPoint[], speedMs: number, tSec: number): DronePosition | null {
+export function dronePositionAt(
+  points: readonly TrackPoint[],
+  speedMs: number,
+  tSec: number,
+  climbMs: number = MINI5PRO.climbMs,
+): DronePosition | null {
   const n = points.length;
   if (n === 0) return null;
   const last = points[n - 1];
   const at = (p: TrackPoint, segmentIndex: number, done: boolean): DronePosition => ({ pos: [p.pos[0], p.pos[1]], absAltM: p.absAltM, segmentIndex, done });
   if (n === 1) return at(last, 0, true);
-  if (!validSpeed(speedMs)) return at(points[0], 0, false);
-  const tl = timeline(points);
-  const total = tl.cum[n - 1] / speedMs + tl.totalWait;
+  if (!validSpeed(speedMs) || !validSpeed(climbMs)) return at(points[0], 0, false);
+  const tl = timeline(points, speedMs, climbMs);
+  const total = tl.move[n - 1] + tl.totalWait;
   const t = Math.max(0, Number.isFinite(tSec) ? tSec : 0);
   if (t >= total) return at(last, n - 2, true);
-  const arrive = (i: number): number => tl.cum[i] / speedMs + tl.waitBefore[i];
+  const arrive = (i: number): number => tl.move[i] + tl.waitBefore[i];
   // último i com chegada <= t
   let lo = 0;
   let hi = n - 1;
@@ -152,8 +163,8 @@ export function dronePositionAt(points: readonly TrackPoint[], speedMs: number, 
   if (t <= depart || lo === n - 1) return at(points[lo], seg, false); // parado (esperando) no ponto
   const a = points[lo];
   const b = points[lo + 1];
-  const len = tl.cum[lo + 1] - tl.cum[lo];
-  const f = len > 0 ? Math.min(1, ((t - depart) * speedMs) / len) : 0;
+  const dur = tl.move[lo + 1] - tl.move[lo];
+  const f = dur > 0 ? Math.min(1, (t - depart) / dur) : 0;
   return {
     pos: [a.pos[0] + (b.pos[0] - a.pos[0]) * f, a.pos[1] + (b.pos[1] - a.pos[1]) * f],
     absAltM: a.absAltM + (b.absAltM - a.absAltM) * f,

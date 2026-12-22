@@ -80,6 +80,17 @@ describe('partBudgetWarnings', () => {
     const q = { ...p, speedMs: exactLen(exact) / 1200 * (1 + 1e-12) }; // 20 min + erro de ponto flutuante
     expect(partBudgetWarnings([exact], q, null)).toEqual([]);
   });
+  test('subida/descida vertical da decolagem empurra a parte para além do orçamento', () => {
+    // ida e volta na rota: 5900 m a 5 m/s = 1180 s; subida e descida de 100 m a 3 m/s = 66,7 s → 1246,7 s
+    const part = path(pt(0, 100), pt(2950, 100), pt(0, 100));
+    expect(partBudgetWarnings([part], p, null)).toEqual([]);
+    const w = partBudgetWarnings([part], p, t0);
+    expect(w).toHaveLength(1);
+    expect(w[0].minutes * 60).toBeCloseTo(exactLen(part) / 5 + 200 / 3, 1);
+  });
+  test('tempo não finito (altura NaN) é sinalizado (falha fechada)', () => {
+    expect(partBudgetWarnings([path(pt(0, NaN), pt(100, NaN))], p, t0)).toHaveLength(1);
+  });
   test('parte vazia não quebra', () => {
     expect(partBudgetWarnings([path()], p, t0)).toEqual([]);
   });

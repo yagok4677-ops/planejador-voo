@@ -43,9 +43,15 @@ describe('dronePositionAt / pathDurationSec', () => {
     { pos: pt(100).pos, absAltM: 50 },
     { pos: pt(200).pos, absAltM: 70 },
   ];
-  const seg2 = Math.hypot(100, 20);
-  test('duração = comprimento 3D ÷ velocidade', () => {
-    expect(pathDurationSec(pts, 5)).toBeCloseTo((100 + seg2) / 5, 1);
+  test('duração = soma de max(horizontal ÷ velocidade, |Δaltura| ÷ subida) por trecho', () => {
+    // 2º trecho: 100 m na horizontal (20 s) e 20 m de subida (6,7 s a 3 m/s) → 20 s
+    expect(pathDurationSec(pts, 5)).toBeCloseTo(40, 1);
+  });
+  test('trecho vertical vai a climbMs (3 m/s), não à velocidade horizontal', () => {
+    const v = [{ pos: pt(0).pos, absAltM: 0 }, { pos: pt(0).pos, absAltM: 48 }];
+    expect(pathDurationSec(v, 5)).toBeCloseTo(16, 6);
+    expect(pathDurationSec(v, 5, 6)).toBeCloseTo(8, 6);
+    expect(dronePositionAt(v, 5, 8)!.absAltM).toBeCloseTo(24, 6);
   });
   test('interpola no meio do 1º trecho', () => {
     const d = dronePositionAt(pts, 5, 10)!; // 50 m
@@ -56,7 +62,7 @@ describe('dronePositionAt / pathDurationSec', () => {
     expect(d.absAltM).toBeCloseTo(50, 6);
   });
   test('interpola altura no meio do 2º trecho (subida)', () => {
-    const d = dronePositionAt(pts, 5, (100 + seg2 / 2) / 5)!;
+    const d = dronePositionAt(pts, 5, 30)!;
     expect(d.segmentIndex).toBe(1);
     expect(d.absAltM).toBeCloseTo(60, 1);
     expect((d.pos[0] - t0[0]) * M_PER_DEG_LON).toBeCloseTo(150, 0);
@@ -234,7 +240,7 @@ describe('relógio do drone com esperas e trechos de decolagem', () => {
     const d2 = dronePositionAt(tr, 5, 40)!; // 10 s depois da espera = 50 m adiante
     expect(east(d2.pos)).toBeCloseTo(150, 0);
   });
-  test('total da prévia = tempo de "Números" + subida e descida verticais (±1 s)', () => {
+  test('total da prévia = tempo de "Números" (±1 s), subida e descida incluídas nos dois', () => {
     const tk = at(-150);
     const m: Mission = {
       ...newMission('waypoints'),
@@ -250,8 +256,26 @@ describe('relógio do drone com esperas e trechos de decolagem', () => {
     if (!v.ok) throw new Error(v.error);
     expect(v.parts).toHaveLength(1);
     const preview = pathDurationSec(fullTrack(v.parts, tk, 0), m.params.speedMs);
-    const vertical = (48 + 48) / m.params.speedMs; // "Números" ainda não conta a subida/descida
-    expect(Math.abs(preview - (v.stats.minutes * 60 + vertical))).toBeLessThan(1);
+    expect(Math.abs(preview - v.stats.minutes * 60)).toBeLessThan(1);
+    expect(Math.abs(preview - v.partMinutes[0] * 60)).toBeLessThan(1);
+  });
+  test('total da prévia = "Números" (±1 s) com troca de altura entre pontos dominada pela subida', () => {
+    const tk = at(-50);
+    const m: Mission = {
+      ...newMission('waypoints'),
+      takeoff: tk,
+      takeoffAuto: false,
+      waypoints: [
+        { pos: at(0), altitudeM: 30, actions: [] },
+        { pos: at(5), altitudeM: 90, actions: [] }, // 5 m na horizontal, 60 m de subida = 20 s
+        { pos: at(200), altitudeM: 90, actions: [] },
+      ],
+    };
+    const v = deriveView(m);
+    if (!v.ok) throw new Error(v.error);
+    const preview = pathDurationSec(fullTrack(v.parts, tk, 0), m.params.speedMs);
+    expect(Math.abs(preview - v.stats.minutes * 60)).toBeLessThan(1);
+    expect(preview).toBeGreaterThan(30 / 3 + 50 / 5 + 20 + 195 / 5 + 250 / 5 + 90 / 3 - 1);
   });
 });
 

@@ -1,6 +1,7 @@
 import { area as turfArea, distance, polygon as turfPolygon } from '@turf/turf';
 import { gsdCmPerPx } from '../calc/photogrammetry';
 import { MINI5PRO } from '../drone/mini5pro';
+import { partSeconds, pointWaitSeconds, routeSeconds } from './legs';
 import type { FlightPath, LngLat, MissionParams } from './types';
 
 export interface MissionStats {
@@ -8,7 +9,6 @@ export interface MissionStats {
   areaM2: number | null;
   photos: number;
   minutes: number;
-  batteries: number;
   gsdCm: number;
 }
 
@@ -22,25 +22,26 @@ export function pathLengthM(points: { pos: LngLat }[]): number {
 
 /** Soma dos segundos de ação `esperar`. */
 export function waitSeconds(path: FlightPath): number {
-  let s = 0;
-  for (const pt of path.points) for (const a of pt.actions) if (a.type === 'esperar' && Number.isFinite(a.value)) s += a.value as number;
-  return s;
+  return path.points.reduce((s, pt) => s + pointWaitSeconds(pt), 0);
 }
 
-/** Tempo de voo de uma parte (deslocamento + esperas), sem trechos de decolagem. */
-export function partMinutes(part: FlightPath, p: MissionParams): number {
-  return pathLengthM(part.points) / p.speedMs / 60 + waitSeconds(part) / 60;
+/** Tempo de voo de uma parte (trechos com subidas + esperas), sem trechos de decolagem. Modelo em legs.ts. */
+export function partMinutes(part: FlightPath, p: MissionParams, climbMs: number = MINI5PRO.climbMs): number {
+  return routeSeconds(part.points, p.speedMs, climbMs) / 60;
 }
 
 /**
- * Estatísticas da missão. Com `takeoff`, o comprimento e o tempo incluem decolagem→1º ponto e
- * último→decolagem; as fotos por intervalo usam só o comprimento da rota (+1 = foto no ponto inicial).
+ * Estatísticas da missão (caminho inteiro, sem divisão). Com `takeoff`, o comprimento inclui
+ * decolagem→1º ponto e último→decolagem, e o tempo inclui também a subida e a descida verticais
+ * (modelo único em legs.ts). As fotos por intervalo usam só o comprimento da rota (+1 = foto no ponto inicial).
+ * Missão dividida: o tempo total mostrado é a soma das partes (deriveView), pois cada parte tem sua ida e volta.
  */
 export function missionStats(
   path: FlightPath,
   p: MissionParams,
   polygon: LngLat[] | null,
   takeoff: LngLat | null = null,
+  climbMs: number = MINI5PRO.climbMs,
 ): MissionStats {
   const pts = path.points;
   const routeM = pathLengthM(pts);
@@ -50,7 +51,7 @@ export function missionStats(
   const byInterval = path.photoIntervalM ? Math.ceil(routeM / path.photoIntervalM) + 1 : 0;
   const byAction = pts.reduce((n, pt) => n + pt.actions.filter((a) => a.type === 'foto').length, 0);
 
-  const minutes = lengthM / p.speedMs / 60 + waitSeconds(path) / 60;
+  const minutes = partSeconds(path, p.speedMs, climbMs, takeoff) / 60;
 
   let areaM2: number | null = null;
   if (polygon && polygon.length >= 3) {
@@ -73,7 +74,6 @@ export function missionStats(
     areaM2,
     photos: byInterval + byAction,
     minutes,
-    batteries: Math.max(1, Math.ceil(minutes / MINI5PRO.batteryMinutes)),
     gsdCm,
   };
 }
