@@ -5,6 +5,8 @@ import { listMissions, saveMission } from './store/db';
 import { startAutosave } from './ui/autosave';
 import { renderMissionsPanel } from './ui/missionsPanel';
 import { renderPlannerSheet } from './ui/plannerSheet';
+import { renderInstallHint } from './ui/installHint';
+import { renderOfflineBanner, watchConnectivity } from './ui/offline';
 import { renderPreviewControls, type PreviewBackend } from './ui/previewControls';
 import { getToken } from './ui/settings';
 import { createShell } from './ui/shell';
@@ -41,6 +43,9 @@ async function start(app: HTMLElement): Promise<void> {
   renderPlannerSheet(shell.panel('mapa'), store, {
     mountPreview: (el) => renderPreviewControls(el, store, { getBackend: () => previewBackend }),
   });
+  const offline = renderOfflineBanner(shell.panel('mapa'));
+  watchConnectivity((online) => offline.set(online));
+  renderInstallHint(shell.panel('mapa'));
   const missions = renderMissionsPanel(shell.panel('missoes'), store, { onOpen: () => shell.select('mapa') });
   void missions.refresh();
 

@@ -1,5 +1,8 @@
 export const t = {
   appTitle: 'Planejador de Voo',
+  avisoSemInternet: 'Sem internet: o mapa e o 3D ficam indisponíveis; missões, números e exportação continuam funcionando.',
+  dicaInstalar: 'Toque em Compartilhar › Adicionar à Tela de Início',
+  fechar: 'Fechar',
   erroSobreposicao: 'A sobreposição deve estar entre 0% e 95%.',
   erroAltitude: 'A altura de voo deve ser maior que zero.',
   erroPoligonoPoucosPontos: 'Desenhe pelo menos 3 pontos para formar a área.',
