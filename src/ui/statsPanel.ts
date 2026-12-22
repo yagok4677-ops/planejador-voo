@@ -1,8 +1,11 @@
+import { MINI5PRO } from '../drone/mini5pro';
 import { t } from '../i18n/pt';
 import { deriveView, type FlightLimits } from './derive';
 import { groundSignature, groundStatus, type GroundCheck } from './groundCheck';
 import { flightLimits, onFlightSettingsChange } from './settings';
 import { fmtArea, fmtGsd, fmtInt, fmtLength, fmtMinutes, fmtMinutesNum } from './format';
+
+const fmtOneDecimal = (n: number): string => new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(n);
 import type { MissionStore } from './state';
 
 export interface StatsPanelDeps {
@@ -74,6 +77,14 @@ export function renderStatsPanel(el: HTMLElement, store: MissionStore, deps: Sta
       p.className = 'aviso-decolagem';
       p.setAttribute('role', 'alert');
       p.textContent = t.avisoDecolagemLonge(fmtLength(v.takeoffFarM));
+      el.append(p);
+    }
+    if (v.photoIntervalS !== null && v.photoIntervalS < MINI5PRO.minPhotoIntervalS) {
+      // só aviso: não bloqueia
+      const p = document.createElement('p');
+      p.className = 'aviso aviso-fotos';
+      // arredonda para baixo: 1,96 s aparece como 1,9 s, nunca como "2,0 s" junto do aviso
+      p.textContent = t.avisoIntervaloFotos(fmtOneDecimal(Math.floor(v.photoIntervalS * 10) / 10));
       el.append(p);
     }
     for (const w of v.budgetWarnings) {

@@ -9,6 +9,7 @@ export const MINI5PRO = {
   maxWaypoints: 200, // A CONFIRMAR com KMZ real
   batteryMinutes: 20, // padrão; o usuário muda em Configurações (5–30 min)
   climbMs: 3, // velocidade vertical (subida/descida) usada nos tempos — A CONFIRMAR em campo
+  minPhotoIntervalS: 2, // menor intervalo entre fotos que a câmera acompanha — A CONFIRMAR em campo
   maxAltitudeM: 120,
   minAglM: 15,
 } as const;

@@ -143,4 +143,28 @@ describe('painel de números', () => {
     const { stat } = setup(area(100));
     expect(stat('terreno')).toBe(t.terrenoNaoConferida);
   });
+  it('fotos rápidas demais (área): aviso, sem bloquear; velocidade menor some com o aviso; waypoints não avisa', () => {
+    expect(MINI5PRO.minPhotoIntervalS).toBe(2);
+    const m = area(100); // 48 m, 83% → ~8,2 m entre fotos; a 5 m/s ≈ 1,6 s
+    const v = deriveView(m);
+    if (!v.ok || v.photoIntervalS === null) throw new Error('esperava intervalo');
+    expect(v.photoIntervalS).toBeLessThan(2);
+    const { el, stat, store } = setup(m);
+    const w = el.querySelector('.aviso-fotos') as HTMLElement;
+    const nf1 = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+    expect(w.textContent).toBe(t.avisoIntervaloFotos(nf1.format(Math.floor(v.photoIntervalS * 10) / 10)));
+    expect(t.avisoIntervaloFotos('1,6')).toBe('Fotos a cada 1,6 s — a câmera pode não acompanhar; reduza a velocidade');
+    expect(stat('fotos')).not.toBeNull(); // números continuam aparecendo
+    store.update((x) => ({ ...x, params: { ...x.params, speedMs: 4 } })); // ≈ 2,04 s
+    expect(el.querySelector('.aviso-fotos')).toBeNull();
+    const wp = setup(syncAutoTakeoff({
+      ...newMission('waypoints'),
+      params: { ...newMission('waypoints').params, speedMs: 10 },
+      waypoints: [
+        { pos: c, altitudeM: 50, actions: [{ type: 'foto' }] },
+        { pos: [c[0] + 0.0001, c[1]], altitudeM: 50, actions: [{ type: 'foto' }] },
+      ],
+    }));
+    expect(wp.el.querySelector('.aviso-fotos')).toBeNull();
+  });
 });

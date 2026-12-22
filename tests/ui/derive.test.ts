@@ -59,6 +59,16 @@ describe('deriveView', () => {
     expect(v10.parts.length).toBeGreaterThan(v20.parts.length);
     for (const min of v10.partMinutes) expect(min).toBeLessThanOrEqual(10 + 1e-6);
   });
+  test('intervalo entre fotos (s) = distância entre fotos ÷ velocidade, só em área/grade dupla', () => {
+    const m = area(100);
+    const v = deriveView(m);
+    const r = buildArea(m.polygon!, m.params);
+    if (!v.ok || !r.ok) throw new Error('falhou');
+    expect(v.photoIntervalS).toBeCloseTo(r.path.photoIntervalM! / m.params.speedMs, 9);
+    const wp = deriveView({ ...newMission('waypoints'), waypoints: [{ pos: c, altitudeM: 50, actions: [] }, { pos: [c[0] + 0.001, c[1]], altitudeM: 50, actions: [] }] });
+    if (!wp.ok) throw new Error(wp.error);
+    expect(wp.photoIntervalS).toBeNull();
+  });
   test('sem polígono → erro em pt', () => {
     expect(deriveView(newMission('area'))).toEqual({ ok: false, error: t.erroSemPoligono });
   });

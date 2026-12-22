@@ -20,6 +20,8 @@ export type ViewModel =
       budgetWarnings: { part: number; minutes: number }[];
       /** Distância (m) da decolagem ao 1º ponto da rota, se passar de TAKEOFF_FAR_M; senão null. */
       takeoffFarM: number | null;
+      /** Segundos entre fotos (distância entre fotos ÷ velocidade) em área/grade dupla; senão null. */
+      photoIntervalS: number | null;
     }
   | { ok: false; error: string };
 
@@ -57,5 +59,6 @@ export function deriveView(m: Mission, limits: FlightLimits = MINI5PRO): ViewMod
     partMinutes: minutesPerPart,
     budgetWarnings: partBudgetWarnings(parts, p, takeoff, limits),
     takeoffFarM: takeoffDist > TAKEOFF_FAR_M ? takeoffDist : null,
+    photoIntervalS: (m.mode === 'area' || m.mode === 'gradeDupla') && r.path.photoIntervalM ? r.path.photoIntervalM / p.speedMs : null,
   };
 }
