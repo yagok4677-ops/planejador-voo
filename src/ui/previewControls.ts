@@ -15,11 +15,15 @@ export interface PreviewPlayback {
   isPlaying(): boolean;
 }
 export interface PreviewBackend {
-  /** Desenha (ou redesenha) a rota 3D. Não mexe no tempo. */
+  /**
+   * Desenha (ou redesenha) a rota 3D. Não mexe no tempo. `onLateError`: chamada com o texto pt se a camada
+   * falhar depois (estilo do mapa ainda carregando na hora do show).
+   */
   show(
     parts: FlightPath[],
     takeoff: LngLat,
     playback: PreviewPlayback,
+    onLateError?: (text: string) => void,
   ): { durationSec: number; warnings: PreviewWarning[]; terrainKey: string; error?: string };
   /** Assinatura atual das cotas do terreno (para saber se o relevo carregou/mudou). */
   terrainKey(parts: FlightPath[], takeoff: LngLat): string;
@@ -100,6 +104,8 @@ export function renderPreviewControls(el: HTMLElement, store: MissionStore, deps
   let debounce: ReturnType<typeof setTimeout> | null = null;
   let offIdle: (() => void) | null = null;
   let terrainKey: string | null = null;
+  /** Conta os desenhos: erro tardio de um desenho já substituído é ignorado. */
+  let buildId = 0;
 
   const backend = (): PreviewBackend | null => (on ? deps.getBackend() : null);
 
@@ -179,7 +185,14 @@ export function renderPreviewControls(el: HTMLElement, store: MissionStore, deps
       showError(t.previaSemDecolagem);
       return;
     }
-    const r = be.show(v.parts, m.takeoff, { speedMs: m.params.speedMs, timeSec: () => clock.timeSec(), isPlaying: () => clock.isPlaying() });
+    const id = ++buildId;
+    const onLateError = (text: string): void => {
+      if (id !== buildId || !on) return;
+      be.hide();
+      showError(text);
+      deps.groundCheck?.clear(); // sem desenho, os avisos não estão à vista: volta a "não conferida"
+    };
+    const r = be.show(v.parts, m.takeoff, { speedMs: m.params.speedMs, timeSec: () => clock.timeSec(), isPlaying: () => clock.isPlaying() }, onLateError);
     if (r.error) {
       be.hide();
       showError(r.error);
@@ -224,6 +237,7 @@ export function renderPreviewControls(el: HTMLElement, store: MissionStore, deps
       setTopView(false);
       rebuild(false);
     } else {
+      buildId++;
       offIdle?.();
       offIdle = null;
       terrainKey = null;

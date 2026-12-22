@@ -55,7 +55,13 @@ export interface ShowResult {
 }
 
 /** Desenha (ou troca) a prévia 3D. Idempotente: chamar de novo substitui a cena anterior. */
-export function showPreview(map: mapboxgl.Map, parts: FlightPath[], takeoff: LngLat, playback: PreviewPlayback): ShowResult {
+export function showPreview(
+  map: mapboxgl.Map,
+  parts: FlightPath[],
+  takeoff: LngLat,
+  playback: PreviewPlayback,
+  onLateError?: (text: string) => void,
+): ShowResult {
   const ground = (p: LngLat): number | null => groundElevation(map, p);
   const takeoffElev = ground(takeoff);
   // cota da decolagem desconhecida: desenha a partir de 0 m, e a lista mostra o aviso "relevo não carregado"
@@ -81,6 +87,7 @@ export function showPreview(map: mapboxgl.Map, parts: FlightPath[], takeoff: Lng
           add();
         } catch (e) {
           console.error('prévia 3D', e);
+          onLateError?.(t.erroPrevia3d); // aparece nos controles, não só no console
         }
       };
       pending.set(map, later);
@@ -111,7 +118,7 @@ export function hidePreview(map: mapboxgl.Map): void {
 export function createPreviewBackend(map: mapboxgl.Map): PreviewBackend {
   watchStyle(map);
   return {
-    show: (parts, takeoff, playback) => showPreview(map, parts, takeoff, playback),
+    show: (parts, takeoff, playback, onLateError) => showPreview(map, parts, takeoff, playback, onLateError),
     terrainKey: (parts, takeoff) => terrainSignature(parts, takeoff, (p) => groundElevation(map, p)),
     hide: () => hidePreview(map),
     repaint: () => map.triggerRepaint(),

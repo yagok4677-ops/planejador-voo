@@ -297,4 +297,31 @@ describe('controles da prévia 3D', () => {
     u.toggle.click();
     expect(gc.get()).toBeNull();
   });
+  it('camada falhou mais tarde (estilo terminou de carregar depois): erro aparece nos controles', () => {
+    const gc = createGroundCheck();
+    const f = fakeBackend();
+    const u = setup(f.be, mission(), gc);
+    u.toggle.click();
+    expect(gc.get()).not.toBeNull();
+    const lateError = (f.be.show.mock.calls[0] as unknown[])[3] as (text: string) => void;
+    expect(typeof lateError).toBe('function');
+    lateError(t.erroPrevia3d);
+    expect(u.erro.hidden).toBe(false);
+    expect(u.erro.textContent).toBe(t.erroPrevia3d);
+    expect(u.controles.hidden).toBe(true);
+    expect(f.be.hide).toHaveBeenCalled();
+    expect(gc.get()).toBeNull(); // sem desenho, a conferência não vale
+  });
+  it('erro tardio de um desenho antigo (já substituído) é ignorado', () => {
+    const f = fakeBackend();
+    const u = setup(f.be);
+    u.toggle.click();
+    const stale = (f.be.show.mock.calls[0] as unknown[])[3] as (text: string) => void;
+    u.store.update((m) => ({ ...m, params: { ...m.params, speedMs: 7 } }));
+    vi.advanceTimersByTime(300);
+    expect(f.be.show).toHaveBeenCalledTimes(2);
+    stale(t.erroPrevia3d);
+    expect(u.erro.hidden).toBe(true);
+    expect(u.controles.hidden).toBe(false);
+  });
 });
