@@ -43,11 +43,35 @@ describe('heightWarnings', () => {
     const w = heightWarnings(path(pt(0, 20)), t0, (q) => (q === t0 ? 10 : 25));
     expect(w).toEqual([{ index: 0, kind: 'abaixoMin', aglM: 5 }]);
   });
-  test('altitude não finita → falha fechada (acimaMax e abaixoMin)', () => {
+  test('altitude não finita → falha fechada (acimaMax, acimaMaxSolo e abaixoMin)', () => {
     const w = heightWarnings(path(pt(0, NaN)), t0, () => 0);
-    expect(w.map((x) => x.kind)).toEqual(['acimaMax', 'abaixoMin']);
+    expect(w.map((x) => x.kind)).toEqual(['acimaMax', 'acimaMaxSolo', 'abaixoMin']);
     const w2 = heightWarnings(path(pt(0, NaN)), t0, () => null);
     expect(w2.map((x) => x.kind)).toEqual(['acimaMax']);
+  });
+  test('decolagem no alto do morro: 100 m acima da decolagem sobre vale 50 m mais baixo → 150 m acima do terreno', () => {
+    const w = heightWarnings(path(pt(0, 100), pt(100, 100)), t0, (q) => (q === t0 ? 50 : 0));
+    expect(w).toEqual([
+      { index: 0, kind: 'acimaMaxSolo', aglM: 150 },
+      { index: 1, kind: 'acimaMaxSolo', aglM: 150 },
+    ]);
+  });
+  test('terreno plano a 100 m → sem aviso de altura sobre o terreno', () => {
+    expect(heightWarnings(path(pt(0, 100), pt(100, 100)), t0, () => 50)).toEqual([]);
+  });
+  test('exatamente 120 m sobre o terreno → sem aviso', () => {
+    expect(heightWarnings(path(pt(0, 100)), t0, (q) => (q === t0 ? 20 : 0))).toEqual([]);
+  });
+  test('cota do ponto desconhecida → sem acimaMaxSolo (só onde o terreno é conhecido)', () => {
+    expect(heightWarnings(path(pt(0, 100)), t0, (q) => (q === t0 ? 50 : null))).toEqual([]);
+  });
+  test('acima de 120 m da decolagem em terreno plano: só acimaMax (sem repetir acimaMaxSolo); no vale, os dois', () => {
+    expect(heightWarnings(path(pt(0, 130)), t0, () => 0).map((x) => x.kind)).toEqual(['acimaMax']);
+    const w = heightWarnings(path(pt(0, 130)), t0, (q) => (q === t0 ? 30 : 0));
+    expect(w).toEqual([
+      { index: 0, kind: 'acimaMax', aglM: 160 },
+      { index: 0, kind: 'acimaMaxSolo', aglM: 160 },
+    ]);
   });
   test('rota vazia → []', () => {
     expect(heightWarnings(path(), t0, () => 0)).toEqual([]);

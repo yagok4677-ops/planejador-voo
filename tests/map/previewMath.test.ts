@@ -372,3 +372,40 @@ describe('sampledClearanceWarnings: decolagem em cota alta e passo da amostragem
     expect(w[0].aglM).toBeCloseTo(8, 6);
   });
 });
+
+describe('acima de 120 m sobre o terreno (decolagem no alto do morro)', () => {
+  const valley = (from: number, to: number) => (q: LngLat): number => {
+    const e = east(q);
+    return e > from && e < to ? 0 : 50;
+  };
+  test('vale entre os pontos → aviso no trecho com o MAIOR AGL', () => {
+    const tr = withLegs(path(pt(0, 100), pt(200, 100)), null, 50);
+    const g = (q: LngLat): number => {
+      const e = east(q);
+      return e > 50 && e < 150 ? (e > 95 && e < 105 ? -10 : 0) : 50;
+    };
+    const w = sampledClearanceWarnings(tr, 50, g);
+    expect(w).toHaveLength(1);
+    expect(w[0]).toMatchObject({ kind: 'acimaMaxSolo', leg: 'rota', from: 0, to: 1, aglM: 160 });
+    if (w[0].kind === 'semRelevo') throw new Error();
+    expect(w[0].distanceAlongM).toBeCloseTo(100, 0);
+    expect(warningText(w[0])).toBe('Parte 1, entre os pontos 1 e 2: 160 m acima do terreno (limite 120 m)');
+  });
+  test('terreno plano → nenhum aviso', () => {
+    expect(sampledClearanceWarnings(withLegs(path(pt(0, 100), pt(200, 100)), null, 50), 50, () => 50)).toEqual([]);
+  });
+  test('rota acima de 120 m da decolagem em terreno plano: trechos não repetem o aviso dos pontos', () => {
+    expect(sampledClearanceWarnings(withLegs(path(pt(0, 130), pt(200, 130)), null, 0), 0, () => 0)).toEqual([]);
+  });
+  test('previewWarnings: decolagem a 50 m, rota a 100 m sobre vale a 0 m → pontos e trechos em vermelho, texto pt', () => {
+    const w = previewWarnings([path(pt(0, 100), pt(200, 100))], t0, valley(5, 1e9));
+    const texts = w.map((x) => warningText(x));
+    expect(texts).toContain('Parte 1, ponto 2: 150 m acima do terreno (limite 120 m)');
+    expect(w.some((x) => x.kind === 'acimaMaxSolo' && !('index' in x))).toBe(true);
+    expect(previewWarnings([path(pt(0, 100), pt(200, 100))], t0, () => 50)).toEqual([]);
+  });
+  test('texto arredonda para o lado pior; altura inválida', () => {
+    expect(warningText({ kind: 'acimaMaxSolo', part: 0, index: 6, aglM: 149.2, altitudeM: 100 })).toBe('Parte 1, ponto 7: 150 m acima do terreno (limite 120 m)');
+    expect(warningText({ kind: 'acimaMaxSolo', part: 0, index: 0, aglM: NaN, altitudeM: NaN })).toBe('Parte 1, ponto 1: altura inválida');
+  });
+});

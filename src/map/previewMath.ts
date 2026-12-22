@@ -2,7 +2,7 @@ import { distance } from '@turf/turf';
 import { MINI5PRO } from '../drone/mini5pro';
 import { t } from '../i18n/pt';
 import { segmentSeconds } from '../mission/legs';
-import { heightWarnings } from '../mission/safety';
+import { aboveMaxOverGround, heightWarnings } from '../mission/safety';
 import type { FlightPath, LngLat } from '../mission/types';
 
 /** Lógica pura da prévia 3D (sem mapbox nem three). */
@@ -175,15 +175,18 @@ export function dronePositionAt(
 
 /** Aviso num ponto da rota (heightWarnings). */
 export interface VertexWarning {
-  kind: 'acimaMax' | 'abaixoMin';
+  kind: 'acimaMax' | 'acimaMaxSolo' | 'abaixoMin';
   part: number;
   index: number;
   aglM: number;
   altitudeM: number;
 }
-/** Aviso entre pontos (amostra mais baixa de um trecho seguido abaixo do mínimo). */
+/**
+ * Aviso entre pontos: `abaixoMin` = amostra mais baixa de um trecho seguido abaixo do mínimo;
+ * `acimaMaxSolo` = amostra mais ALTA sobre o terreno de um trecho seguido acima do limite.
+ */
 export interface SegmentWarning {
-  kind: 'abaixoMin';
+  kind: 'abaixoMin' | 'acimaMaxSolo';
   part: number;
   /** Índice do trecho no trajeto passado (de track[i] a track[i+1]). */
   segmentIndex: number;
@@ -191,7 +194,7 @@ export interface SegmentWarning {
   /** Índices dos pontos da rota nas pontas do trecho (null = decolagem). */
   from: number | null;
   to: number | null;
-  /** Metros (na horizontal) desde o início do trecho até a amostra mais baixa. */
+  /** Metros (na horizontal) desde o início do trecho até a amostra pior (mais baixa / mais alta). */
   distanceAlongM: number;
   pos: LngLat;
   absAltM: number;
@@ -204,7 +207,9 @@ const finite = (n: number | null): n is number => n !== null && Number.isFinite(
 /**
  * Folga sobre o terreno a cada `stepM` metros ao longo de todos os trechos do trajeto (ida e volta
  * incluídas; a subida/descida vertical na própria decolagem não). Amostras seguidas abaixo de minAglM
- * no mesmo trecho viram um aviso só (o AGL mais baixo). Cota desconhecida/NaN (decolagem ou amostra)
+ * no mesmo trecho viram um aviso só (o AGL mais baixo); amostras seguidas acima de maxAltitudeM sobre o
+ * terreno viram um `acimaMaxSolo` só (o AGL mais alto; sem repetir o que o aviso acima da decolagem já cobre,
+ * ver aboveMaxOverGround). Cota desconhecida/NaN (decolagem ou amostra)
  * → { kind: 'semRelevo' } no início (falha fechada).
  * Deve ser usada também pela exportação (Tarefa 12) para bloquear o download.
  * Pontas: amostra interna de cada trecho; a ponta da decolagem entra (os pontos da rota já são checados por heightWarnings).
@@ -214,7 +219,7 @@ export function sampledClearanceWarnings(
   takeoffElevM: number | null,
   groundElevM: (p: LngLat) => number | null,
   stepM = 10,
-  cam: { minAglM: number } = MINI5PRO,
+  cam: { minAglM: number; maxAltitudeM: number } = MINI5PRO,
 ): (SegmentWarning | { kind: 'semRelevo' })[] {
   if (!finite(takeoffElevM)) return [{ kind: 'semRelevo' }];
   const step = Number.isFinite(stepM) && stepM > 0 ? stepM : 10;
@@ -230,7 +235,8 @@ export function sampledClearanceWarnings(
     if (leg === 'ida') ds.push(0);
     for (let d = step; d < L - 1e-6; d += step) ds.push(d);
     if (leg === 'volta') ds.push(L);
-    let run: SegmentWarning | null = null;
+    let low: SegmentWarning | null = null; // trecho seguido abaixo do mínimo
+    let high: SegmentWarning | null = null; // trecho seguido acima do limite sobre o terreno
     for (const d of ds) {
       const f = d / L;
       const pos: LngLat = [a.pos[0] + (b.pos[0] - a.pos[0]) * f, a.pos[1] + (b.pos[1] - a.pos[1]) * f];
@@ -238,19 +244,25 @@ export function sampledClearanceWarnings(
       const g = groundElevM(pos);
       if (!finite(g)) {
         unknown = true;
-        run = null;
+        low = high = null;
         continue;
       }
       const agl = absAltM - g;
-      if (agl >= cam.minAglM) {
-        run = null;
-        continue;
-      }
-      if (run === null) {
-        run = { kind: 'abaixoMin', part: a.part, segmentIndex: i, leg, from: a.index, to: b.index, distanceAlongM: d, pos, absAltM, aglM: agl };
-        out.push(run);
-      } else if (agl < run.aglM) {
-        Object.assign(run, { distanceAlongM: d, pos, absAltM, aglM: agl });
+      const sample = { distanceAlongM: d, pos, absAltM, aglM: agl };
+      if (!(agl >= cam.minAglM)) {
+        high = null;
+        if (low === null) {
+          low = { kind: 'abaixoMin', part: a.part, segmentIndex: i, leg, from: a.index, to: b.index, ...sample };
+          out.push(low);
+        } else if (agl < low.aglM) Object.assign(low, sample);
+      } else if (aboveMaxOverGround(agl, absAltM - takeoffElevM, cam.maxAltitudeM)) {
+        low = null;
+        if (high === null) {
+          high = { kind: 'acimaMaxSolo', part: a.part, segmentIndex: i, leg, from: a.index, to: b.index, ...sample };
+          out.push(high);
+        } else if (agl > high.aglM) Object.assign(high, sample);
+      } else {
+        low = high = null;
       }
     }
   }
@@ -304,6 +316,8 @@ export function warningText(w: PreviewWarning, cam: { maxAltitudeM: number } = M
     return `${place}: ${Number.isFinite(alt) ? t.sufixoAcimaMax(Math.ceil(alt), cam.maxAltitudeM) : t.sufixoAlturaInvalida}`;
   }
   if (!Number.isFinite(w.aglM)) return `${place}: ${t.sufixoAlturaInvalida}`;
+  // arredonda para o lado pior: nunca mostra "120 m" para quem está acima de 120 m
+  if (w.kind === 'acimaMaxSolo') return `${place}: ${t.sufixoAcimaMaxSolo(Math.ceil(w.aglM), cam.maxAltitudeM)}`;
   // arredonda para o lado pior: nunca mostra "15 m" para quem está abaixo de 15 m
   return `${place}: ${w.aglM < 0 ? t.sufixoAbaixoTerreno(Math.ceil(-w.aglM)) : t.sufixoSoAcima(Math.floor(w.aglM))}`;
 }

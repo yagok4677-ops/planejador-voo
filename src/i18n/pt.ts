@@ -143,6 +143,7 @@ export const t = {
   sufixoSoAcima: (m: number): string => `só ${m} m acima do terreno`,
   sufixoAbaixoTerreno: (m: number): string => `${m} m ABAIXO do terreno — o drone bateria aqui`,
   sufixoAcimaMax: (m: number, max: number): string => `${m} m acima da decolagem, acima de ${max} m`,
+  sufixoAcimaMaxSolo: (m: number, max: number): string => `${m} m acima do terreno (limite ${max} m)`,
   sufixoAlturaInvalida: 'altura inválida',
   notaIdaVolta: 'Ida e volta da decolagem incluídas (modelo: subida vertical e voo reto)',
   erroPrevia3d: 'Não foi possível desenhar a prévia 3D no mapa. Recarregue o app e tente de novo.',
