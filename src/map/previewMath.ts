@@ -194,7 +194,8 @@ const finite = (n: number | null): n is number => n !== null && Number.isFinite(
  * Folga sobre o terreno a cada `stepM` metros ao longo de todos os trechos do trajeto (ida e volta
  * incluídas; a subida/descida vertical na própria decolagem não). Amostras seguidas abaixo de minAglM
  * no mesmo trecho viram um aviso só (o AGL mais baixo). Cota desconhecida/NaN (decolagem ou amostra)
- * → { kind: 'semRelevo' } no início (falha fechada). Mesma checagem usada para bloquear a exportação.
+ * → { kind: 'semRelevo' } no início (falha fechada).
+ * Deve ser usada também pela exportação (Tarefa 12) para bloquear o download.
  * Pontas: amostra interna de cada trecho; a ponta da decolagem entra (os pontos da rota já são checados por heightWarnings).
  */
 export function sampledClearanceWarnings(

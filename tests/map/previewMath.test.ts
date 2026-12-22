@@ -324,3 +324,27 @@ describe('terrainSignature cobre as amostras entre os pontos', () => {
     expect(terrainSignature(parts, t0, mid(null))).not.toBe(terrainSignature(parts, t0, mid(0)));
   });
 });
+
+describe('sampledClearanceWarnings: decolagem em cota alta e passo da amostragem', () => {
+  const ridge = (from: number, to: number, h: number, base: number) => (q: LngLat): number => {
+    const e = east(q);
+    return e > from && e < to ? h : base;
+  };
+  test('decolagem a 30 m, rota a 48 m (78 m abs.): chão 60 → AGL 18 sem aviso; chão 70 → AGL 8 com aviso', () => {
+    const tr = withLegs(path(pt(0), pt(100)), null, 30);
+    expect(sampledClearanceWarnings(tr, 30, ridge(35, 65, 60, 30))).toEqual([]);
+    const w = sampledClearanceWarnings(tr, 30, ridge(35, 65, 70, 30));
+    expect(w).toHaveLength(1);
+    expect(w[0]).toMatchObject({ kind: 'abaixoMin', leg: 'rota', aglM: 8 });
+  });
+  test('stepM é respeitado: morro de 6 m de largura entre amostras de 10 m só aparece com passo de 5 m', () => {
+    const tr = withLegs(path(pt(0), pt(100)), null, 0);
+    const g = ridge(42, 48, 40, 0);
+    expect(sampledClearanceWarnings(tr, 0, g, 10)).toEqual([]);
+    const w = sampledClearanceWarnings(tr, 0, g, 5);
+    expect(w).toHaveLength(1);
+    if (w[0].kind !== 'abaixoMin') throw new Error();
+    expect(w[0].distanceAlongM).toBeCloseTo(45, 0);
+    expect(w[0].aglM).toBeCloseTo(8, 6);
+  });
+});
