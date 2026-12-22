@@ -118,7 +118,14 @@ export function renderParamsPanel(el: HTMLElement, store: MissionStore, deps: Pa
       { enableHighAccuracy: true, timeout: 15_000, maximumAge: 0 },
     );
   }, 'secundario');
-  takeoffBox.append(takeoffStatus, gpsBtn, gpsMsg);
+  // volta para a decolagem automática (segue o 1º ponto da geometria)
+  const autoBtn = button(t.botaoDecolagemAutomatica, () => {
+    gpsMsg.textContent = '';
+    gpsMsg.classList.remove('error');
+    store.update((m) => ({ ...m, takeoffAuto: true }));
+  }, 'secundario');
+  autoBtn.dataset.action = 'decolagem-automatica';
+  takeoffBox.append(takeoffStatus, gpsBtn, autoBtn, gpsMsg);
 
   el.append(hint, redraw, ...rows.map((r) => r.field.label), takeoffBox);
   // o aviso de 120 m fica logo abaixo do campo Altura
@@ -137,7 +144,9 @@ export function renderParamsPanel(el: HTMLElement, store: MissionStore, deps: Pa
     hint.textContent = AREA.includes(m.mode) ? t.dicaArea : m.mode === 'waypoints' ? t.dicaWaypoints : orbitOff ? t.dicaOrbitaSemCentro : '';
     hint.hidden = hint.textContent === '';
     redraw.hidden = !(AREA.includes(m.mode) && m.polygon);
-    takeoffStatus.textContent = m.takeoff ? t.decolagemDefinida : t.decolagemNaoDefinida;
+    const auto = m.takeoffAuto === true;
+    takeoffStatus.textContent = !m.takeoff ? t.decolagemNaoDefinida : auto ? t.decolagemAutomatica : t.decolagemDefinida;
+    autoBtn.hidden = auto || !m.takeoff;
   };
   refresh(store.get());
   store.onMissionChange(refresh);

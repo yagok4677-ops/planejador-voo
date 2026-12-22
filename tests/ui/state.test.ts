@@ -1,5 +1,5 @@
 import { describe, expect, test, vi } from 'vitest';
-import { createMissionStore, newMission } from '../../src/ui/state';
+import { createMissionStore, newMission, syncAutoTakeoff } from '../../src/ui/state';
 import { defaultParams } from '../../src/mission/area';
 import type { LngLat } from '../../src/mission/types';
 
@@ -122,6 +122,20 @@ describe('replace aplica a decolagem automática', () => {
     const s = createMissionStore(newMission('area'));
     s.replace({ ...newMission('area'), polygon: poly, takeoff: [9, 9], takeoffAuto: false });
     expect(s.get().takeoff).toEqual([9, 9]);
+  });
+  test('importada com decolagem null e takeoffAuto false → vira automática (no 1º ponto)', () => {
+    const s = createMissionStore(newMission('area'));
+    s.replace({ ...newMission('area'), polygon: poly, takeoff: null, takeoffAuto: false });
+    expect(s.get().takeoff).toEqual([1, 1]);
+    expect(s.get().takeoffAuto).toBe(true);
+  });
+  test('missão inicial (aberta ao iniciar o app) também passa pela decolagem automática', () => {
+    const s = createMissionStore({ ...newMission('area'), polygon: poly, takeoff: null, takeoffAuto: false });
+    expect(s.get().takeoff).toEqual([1, 1]);
+    expect(s.get().takeoffAuto).toBe(true);
+  });
+  test('syncAutoTakeoff: decolagem null nunca fica presa como "do usuário"', () => {
+    expect(syncAutoTakeoff({ ...newMission('area'), polygon: poly, takeoff: null, takeoffAuto: false })).toMatchObject({ takeoff: [1, 1], takeoffAuto: true });
   });
   test('replace não mexe em updatedAt', () => {
     const s = createMissionStore(newMission('area'));

@@ -212,4 +212,32 @@ describe('painel de parâmetros', () => {
     [...el2.querySelectorAll('button')].find((x) => x.textContent === t.botaoUsarGps)!.click();
     expect(el2.textContent).toContain(t.erroGps);
   });
+
+  it('decolagem automática tem texto próprio (não parece confirmada); GPS → "marcado"; botão volta para a automática', () => {
+    const geolocation = {
+      getCurrentPosition: vi.fn((ok: PositionCallback) => ok({ coords: { longitude: -44.3, latitude: -2.5 } } as GeolocationPosition)),
+    };
+    store.update((m) => ({ ...m, polygon: [[0, 0], [0, 1], [1, 1]] }));
+    expect(store.get().takeoffAuto).toBe(true);
+    renderParamsPanel(el, store, { geolocation });
+    const status = el.querySelector('.decolagem .dica') as HTMLElement;
+    expect(status.textContent).toBe(t.decolagemAutomatica);
+    expect(t.decolagemAutomatica).toBe('Decolagem automática no 1º ponto — em campo, toque em Usar minha posição (GPS) ou arraste o marcador');
+    const autoBtn = el.querySelector('[data-action="decolagem-automatica"]') as HTMLButtonElement;
+    expect(autoBtn.textContent).toBe(t.botaoDecolagemAutomatica);
+    expect(t.botaoDecolagemAutomatica).toBe('Usar decolagem automática');
+    expect(autoBtn.hidden).toBe(true); // já é automática
+    [...el.querySelectorAll('button')].find((x) => x.textContent === t.botaoUsarGps)!.click();
+    expect(status.textContent).toBe(t.decolagemDefinida);
+    expect(autoBtn.hidden).toBe(false);
+    autoBtn.click();
+    expect(store.get().takeoffAuto).toBe(true);
+    expect(store.get().takeoff).toEqual([0, 0]);
+    expect(status.textContent).toBe(t.decolagemAutomatica);
+    expect(autoBtn.hidden).toBe(true);
+  });
+  it('sem geometria e sem decolagem: texto de "não marcada"', () => {
+    renderParamsPanel(el, store);
+    expect((el.querySelector('.decolagem .dica') as HTMLElement).textContent).toBe(t.decolagemNaoDefinida);
+  });
 });

@@ -86,6 +86,8 @@ export const t = {
   decolagem: 'Decolagem',
   botaoUsarGps: 'Usar minha posição (GPS)',
   decolagemDefinida: 'Ponto de decolagem marcado. Arraste o marcador "Decolagem" no mapa para ajustar.',
+  decolagemAutomatica: 'Decolagem automática no 1º ponto — em campo, toque em Usar minha posição (GPS) ou arraste o marcador',
+  botaoDecolagemAutomatica: 'Usar decolagem automática',
   decolagemNaoDefinida: 'Ponto de decolagem ainda não marcado. Ele será o primeiro ponto desenhado, ou use o GPS.',
   gpsBuscando: 'Buscando sua posição…',
   gpsOk: 'Decolagem marcada na sua posição atual.',

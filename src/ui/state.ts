@@ -29,8 +29,9 @@ export function newMission(mode: MissionMode = 'area', now: Date = new Date()): 
   };
 }
 
+/** A missão inicial também passa por syncAutoTakeoff (missão aberta ao iniciar o app). */
 export function createMissionStore(initial: Mission): MissionStore {
-  let current = initial;
+  let current = syncAutoTakeoff(initial);
   const listeners = new Set<(m: Mission) => void>();
   const emit = (): void => {
     for (const cb of [...listeners]) cb(current);
@@ -74,9 +75,11 @@ const sameLngLat = (a: LngLat | null, b: LngLat | null): boolean => (a === null 
  * Decolagem automática segue a geometria do modo atual (redesenho, troca de modo, ponto arrastado).
  * Decolagem do usuário (takeoffAuto === false) nunca é movida. Missão antiga com decolagem e sem
  * takeoffAuto é tratada como do usuário (não move o que alguém pode ter marcado de propósito).
+ * Sem decolagem (null) é sempre automática, mesmo com takeoffAuto false (ex.: arquivo importado),
+ * para a missão nunca ficar sem decolagem.
  */
 export function syncAutoTakeoff(m: Mission): Mission {
-  const auto = m.takeoffAuto ?? m.takeoff === null;
+  const auto = m.takeoff === null || m.takeoffAuto === true;
   if (!auto) return m;
   const a = geometryAnchor(m);
   const takeoff: LngLat | null = a ? [a[0], a[1]] : null;

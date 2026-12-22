@@ -4,7 +4,7 @@ import { setBatteryMinutes } from '../../src/ui/settings';
 import { createGroundCheck, groundSignature, type GroundCheck } from '../../src/ui/groundCheck';
 import { MINI5PRO } from '../../src/drone/mini5pro';
 import { renderStatsPanel } from '../../src/ui/statsPanel';
-import { createMissionStore, newMission } from '../../src/ui/state';
+import { createMissionStore, newMission, syncAutoTakeoff } from '../../src/ui/state';
 import { deriveView } from '../../src/ui/derive';
 import { buildArea } from '../../src/mission/area';
 import { missionStats } from '../../src/mission/stats';
@@ -14,7 +14,8 @@ import { quadradoDeLado } from '../helpers/geo';
 import type { LngLat, Mission } from '../../src/mission/types';
 
 const c: LngLat = [-44.2, -2.55];
-const area = (sideM: number): Mission => ({ ...newMission('area'), polygon: quadradoDeLado(sideM, c) });
+/** Já com a decolagem automática aplicada (como o store faz). */
+const area = (sideM: number): Mission => syncAutoTakeoff({ ...newMission('area'), polygon: quadradoDeLado(sideM, c) });
 const setup = (m: Mission, groundCheck?: GroundCheck) => {
   const el = document.createElement('div');
   const store = createMissionStore(m);
@@ -31,7 +32,7 @@ describe('painel de números', () => {
     const { stat, el } = setup(m);
     const r = buildArea(m.polygon!, m.params);
     if (!r.ok) throw new Error(r.error);
-    const s = missionStats(r.path, m.params, m.polygon);
+    const s = missionStats(r.path, m.params, m.polygon, m.takeoff);
     const nf = (d: number) => new Intl.NumberFormat('pt-BR', { minimumFractionDigits: d, maximumFractionDigits: d });
     expect(stat('gsd')).toBe(`${nf(2).format(s.gsdCm)} cm/px`);
     expect(stat('gsd')).toMatch(/^\d+,\d\d cm\/px$/);
@@ -80,14 +81,14 @@ describe('painel de números', () => {
 
   it('parte acima da bateria aparece em vermelho com aviso', () => {
     // dois waypoints a ~13 km: um trecho sozinho passa de 20 min a 10 m/s
-    const m: Mission = {
+    const m: Mission = syncAutoTakeoff({
       ...newMission('waypoints'),
       params: { ...newMission('waypoints').params, speedMs: 10 },
       waypoints: [
         { pos: c, altitudeM: 50, actions: [] },
         { pos: [c[0] + 0.12, c[1]], altitudeM: 50, actions: [] },
       ],
-    };
+    });
     const v = deriveView(m);
     if (!v.ok) throw new Error(v.error);
     expect(v.budgetWarnings).toHaveLength(1);
@@ -96,7 +97,7 @@ describe('painel de números', () => {
     expect(w.textContent).toContain(t.avisoParteExcedeBateria(1, v.budgetWarnings[0].minutes));
   });
   it('decolagem longe (> 500 m) aparece em vermelho com a distância', () => {
-    const m = { ...area(100), takeoff: [c[0], c[1] + 0.01] as LngLat };
+    const m = { ...area(100), takeoff: [c[0], c[1] + 0.01] as LngLat, takeoffAuto: false };
     const v = deriveView(m);
     if (!v.ok || v.takeoffFarM === null) throw new Error('esperava aviso');
     const { el } = setup(m);

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderPreviewControls, type PreviewBackend } from '../../src/ui/previewControls';
-import { createMissionStore, newMission } from '../../src/ui/state';
+import { createMissionStore, newMission, type MissionStore } from '../../src/ui/state';
 import { t } from '../../src/i18n/pt';
 import { setBatteryMinutes } from '../../src/ui/settings';
 import { createGroundCheck, groundSignature, groundStatus, type GroundCheck } from '../../src/ui/groundCheck';
@@ -216,11 +216,15 @@ describe('controles da prévia 3D', () => {
   });
 
   it('sem decolagem: mostra mensagem e não desenha', () => {
+    // o store sempre põe a decolagem automática; aqui um store mínimo simula uma missão sem decolagem
     const { be } = fakeBackend();
-    const u = setup(be, { ...mission(), takeoff: null, takeoffAuto: false });
-    u.toggle.click();
+    const m = { ...mission(), takeoff: null, takeoffAuto: false };
+    const el = document.createElement('div');
+    const store: MissionStore = { get: () => m, update: () => {}, replace: () => {}, onMissionChange: () => () => {} };
+    renderPreviewControls(el, store, { getBackend: () => be, now: () => Date.now() });
+    (el.querySelector('button.previa-toggle') as HTMLButtonElement).click();
     expect(be.show).not.toHaveBeenCalled();
-    expect(u.erro.textContent).toBe(t.previaSemDecolagem);
+    expect((el.querySelector('.previa-erro') as HTMLElement).textContent).toBe(t.previaSemDecolagem);
   });
 
   it('relevo carregou depois (mapa parado): redesenha sem zerar o tempo só se as cotas mudaram', () => {
