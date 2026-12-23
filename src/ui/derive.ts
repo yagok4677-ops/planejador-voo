@@ -47,8 +47,9 @@ export function deriveView(m: Mission, limits: FlightLimits = MINI5PRO): ViewMod
   const parts = splitPath(r.path, p, limits, takeoff);
   const minutesPerPart = parts.map((part) => partSeconds(part, p.speedMs, limits.climbMs, takeoff) / 60);
   const whole = missionStats(r.path, p, m.mode === 'area' || m.mode === 'gradeDupla' ? m.polygon : null, takeoff, limits.climbMs);
-  // tempo total = soma das partes: cada parte (bateria) tem sua própria ida, volta, subida e descida
-  const stats: MissionStats = { ...whole, minutes: minutesPerPart.reduce((a, b) => a + b, 0) };
+  // tempo e comprimento totais = soma das partes: cada parte (bateria) tem sua própria ida, volta, subida e descida
+  const lengthM = parts.reduce((s, part) => s + missionStats(part, p, null, takeoff, limits.climbMs).lengthM, 0);
+  const stats: MissionStats = { ...whole, lengthM, minutes: minutesPerPart.reduce((a, b) => a + b, 0) };
   const first = r.path.points[0]?.pos;
   const takeoffDist = takeoff && first ? distance(takeoff, first, { units: 'meters' }) : 0;
   return {

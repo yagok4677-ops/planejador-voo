@@ -109,3 +109,28 @@ describe('tempo útil por bateria (Configurações)', () => {
     expect(msg.classList.contains('error')).toBe(false);
   });
 });
+
+describe('armazenamento cheio/bloqueado', () => {
+  it('setToken e o tempo de bateria não lançam: devolvem falha e a tela mostra erro em pt', () => {
+    const spy = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('QuotaExceededError');
+    });
+    try {
+      expect(setToken('pk.x')).toBe(false);
+      expect(setBatteryMinutes(15)).toBe(false);
+      const el = document.createElement('div');
+      const onSaved = vi.fn();
+      renderSettings(el, { onSaved });
+      (el.querySelector('input') as HTMLInputElement).value = 'pk.abc';
+      (el.querySelector('button') as HTMLButtonElement).click();
+      expect(el.textContent).toContain(t.erroSalvarConfig);
+      expect(onSaved).not.toHaveBeenCalled();
+      const b = el.querySelector('[data-field="batteryMinutes"]') as HTMLInputElement;
+      b.value = '15';
+      (el.querySelector('[data-action="salvar-bateria"]') as HTMLButtonElement).click();
+      expect(el.querySelector('.msg-bateria')!.textContent).toBe(t.erroSalvarConfig);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+});

@@ -324,4 +324,42 @@ describe('controles da prévia 3D', () => {
     expect(u.erro.hidden).toBe(true);
     expect(u.controles.hidden).toBe(false);
   });
+  it('rota inválida depois de conferida: a conferência volta a "não conferida"', () => {
+    const gc = createGroundCheck();
+    const f = fakeBackend();
+    const u = setup(f.be, mission(), gc);
+    u.toggle.click();
+    expect(gc.get()).not.toBeNull();
+    // rota inválida (velocidade acima de 10)
+    u.store.update((m) => ({ ...m, params: { ...m.params, speedMs: 12 } }));
+    vi.advanceTimersByTime(300);
+    expect(gc.get()).toBeNull();
+    // volta a valer
+    u.store.update((m) => ({ ...m, params: { ...m.params, speedMs: 5 } }));
+    vi.advanceTimersByTime(300);
+    expect(gc.get()).not.toBeNull();
+  });
+  it('mapa sumiu (backend null) ao redesenhar: conferência limpa', () => {
+    const gc = createGroundCheck();
+    const f = fakeBackend();
+    let be: PreviewBackend | null = f.be;
+    const el = document.createElement('div');
+    const store = createMissionStore(mission());
+    renderPreviewControls(el, store, { getBackend: () => be, now: () => Date.now(), groundCheck: gc });
+    (el.querySelector('button.previa-toggle') as HTMLButtonElement).click();
+    expect(gc.get()).not.toBeNull();
+    be = null;
+    store.update((m) => ({ ...m, params: { ...m.params, speedMs: 6 } }));
+    vi.advanceTimersByTime(300);
+    expect(gc.get()).toBeNull();
+  });
+  it('passa a velocidade vertical (climbMs) dos limites para a prévia', () => {
+    const f = fakeBackend();
+    const el = document.createElement('div');
+    const store = createMissionStore(mission());
+    renderPreviewControls(el, store, { getBackend: () => f.be, now: () => Date.now(), getLimits: () => ({ batteryMinutes: 20, maxWaypoints: 200, climbMs: 1.5 }) });
+    (el.querySelector('button.previa-toggle') as HTMLButtonElement).click();
+    const playback = (f.be.show.mock.calls[0] as unknown[])[2] as { climbMs: number };
+    expect(playback.climbMs).toBe(1.5);
+  });
 });

@@ -106,4 +106,12 @@ describe('deriveView', () => {
     expect(near.takeoffFarM).toBeNull();
     expect(deriveView(m)).toMatchObject({ takeoffFarM: null });
   });
+  test('comprimento = soma das partes (cada parte com sua ida e volta), coerente com o tempo', () => {
+    const m = area(1000, { takeoff: c, takeoffAuto: false });
+    const v = deriveView(m);
+    if (!v.ok) throw new Error(v.error);
+    expect(v.parts.length).toBeGreaterThan(1);
+    const soma = v.parts.reduce((s, part) => s + missionStats(part, m.params, null, m.takeoff).lengthM, 0);
+    expect(v.stats.lengthM).toBeCloseTo(soma, 6);
+  });
 });

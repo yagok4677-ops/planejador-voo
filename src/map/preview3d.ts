@@ -69,7 +69,7 @@ export function showPreview(
   const points = toWorldPoints(parts, elev);
   const track = fullTrack(parts, takeoff, elev);
   const warnings = previewWarnings(parts, takeoff, ground);
-  const durationSec = pathDurationSec(track, playback.speedMs);
+  const durationSec = pathDurationSec(track, playback.speedMs, playback.climbMs);
   const terrainKey = terrainSignature(parts, takeoff, ground);
   const result: ShowResult = { durationSec, warnings, terrainKey };
 
@@ -235,7 +235,7 @@ function buildLayer(
       const wr = Math.max(WARNING_MIN_RADIUS_M, mpp * 5);
       for (const m of warnMeshes) m.scale.setScalar(wr);
 
-      const d = dronePositionAt(track, playback.speedMs, playback.timeSec());
+      const d = dronePositionAt(track, playback.speedMs, playback.timeSec(), playback.climbMs);
       if (d) drone.position.copy(local(d.pos, d.absAltM));
 
       camera.projectionMatrix = new THREE.Matrix4().fromArray(matrix).multiply(originMatrix);

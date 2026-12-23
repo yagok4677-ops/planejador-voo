@@ -11,6 +11,8 @@ import type { MissionStore } from './state';
 /** O que a prévia precisa do mapa (implementado em src/map/preview3d.ts; aqui sem mapbox). */
 export interface PreviewPlayback {
   speedMs: number;
+  /** Velocidade vertical (m/s) do modelo de tempo (limites de voo); padrão MINI5PRO.climbMs. */
+  climbMs?: number;
   timeSec(): number;
   isPlaying(): boolean;
 }
@@ -155,7 +157,9 @@ export function renderPreviewControls(el: HTMLElement, store: MissionStore, deps
     refreshTime();
   }
 
+  /** Sem desenho, os avisos não estão à vista: a conferência volta a "não conferida" (todos os caminhos de erro). */
   function showError(text: string): void {
+    deps.groundCheck?.clear();
     erro.textContent = text;
     erro.hidden = false;
     controles.hidden = true;
@@ -174,7 +178,8 @@ export function renderPreviewControls(el: HTMLElement, store: MissionStore, deps
       return;
     }
     const m = store.get();
-    const v = deriveView(m, getLimits());
+    const limits = getLimits();
+    const v = deriveView(m, limits);
     if (!v.ok) {
       be.hide();
       showError(v.error);
@@ -190,9 +195,8 @@ export function renderPreviewControls(el: HTMLElement, store: MissionStore, deps
       if (id !== buildId || !on) return;
       be.hide();
       showError(text);
-      deps.groundCheck?.clear(); // sem desenho, os avisos não estão à vista: volta a "não conferida"
     };
-    const r = be.show(v.parts, m.takeoff, { speedMs: m.params.speedMs, timeSec: () => clock.timeSec(), isPlaying: () => clock.isPlaying() }, onLateError);
+    const r = be.show(v.parts, m.takeoff, { speedMs: m.params.speedMs, climbMs: limits.climbMs, timeSec: () => clock.timeSec(), isPlaying: () => clock.isPlaying() }, onLateError);
     if (r.error) {
       be.hide();
       showError(r.error);

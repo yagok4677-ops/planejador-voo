@@ -16,8 +16,14 @@ export function getToken(): string | null {
   }
 }
 
-export function setToken(token: string): void {
-  localStorage.setItem(KEY, token);
+/** Guarda o token. Armazenamento cheio/bloqueado → false (nada muda). */
+export function setToken(token: string): boolean {
+  try {
+    localStorage.setItem(KEY, token);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 export function isValidTokenFormat(token: string): boolean {
@@ -40,12 +46,21 @@ export function getBatteryMinutes(): number {
 
 const listeners = new Set<() => void>();
 
-/** Guarda o tempo útil por bateria. Fora de 5–30 ou não numérico → false e nada muda. */
-export function setBatteryMinutes(n: number): boolean {
-  if (!validBattery(n)) return false;
-  localStorage.setItem(BATTERY_KEY, String(n));
+/** Guarda o tempo útil por bateria: 'invalido' (fora de 5–30) ou 'erro' (armazenamento cheio/bloqueado) → nada muda. */
+export function saveBatteryMinutes(n: number): 'ok' | 'invalido' | 'erro' {
+  if (!validBattery(n)) return 'invalido';
+  try {
+    localStorage.setItem(BATTERY_KEY, String(n));
+  } catch {
+    return 'erro';
+  }
   for (const cb of [...listeners]) cb();
-  return true;
+  return 'ok';
+}
+
+/** Igual a saveBatteryMinutes, como booleano. */
+export function setBatteryMinutes(n: number): boolean {
+  return saveBatteryMinutes(n) === 'ok';
 }
 
 /** Avisa quando um ajuste de voo (tempo de bateria) muda. Devolve a função para cancelar. */
@@ -100,7 +115,10 @@ export function renderSettings(el: HTMLElement, opts: { onSaved: (token: string)
       api.showMessage(t.erroTokenFormato);
       return;
     }
-    setToken(token);
+    if (!setToken(token)) {
+      api.showMessage(t.erroSalvarConfig);
+      return;
+    }
     api.showMessage(t.tokenSalvo, false);
     opts.onSaved(token);
   });
@@ -140,10 +158,10 @@ export function renderSettings(el: HTMLElement, opts: { onSaved: (token: string)
   bMsg.setAttribute('role', 'alert');
   bBtn.addEventListener('click', () => {
     const n = parseNumberPt(bInput.value);
-    // inválido: o valor guardado não muda
-    const ok = n !== null && setBatteryMinutes(n);
-    bMsg.textContent = ok ? t.bateriaSalva : t.erroBateria;
-    bMsg.classList.toggle('error', !ok);
+    // inválido ou sem armazenamento: o valor guardado não muda
+    const r = n === null ? 'invalido' : saveBatteryMinutes(n);
+    bMsg.textContent = r === 'ok' ? t.bateriaSalva : r === 'erro' ? t.erroSalvarConfig : t.erroBateria;
+    bMsg.classList.toggle('error', r !== 'ok');
   });
   battery.append(bLabel, bHint, bBtn, bMsg);
 
