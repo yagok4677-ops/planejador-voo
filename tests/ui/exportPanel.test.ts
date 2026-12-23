@@ -99,6 +99,33 @@ describe('painel Exportar', () => {
     expect((await parseKmz(bytes)).points).toHaveLength(4);
   });
 
+  it('várias partes: Compartilhar todas juntas, com a mesma trava e os nomes de cada parte', async () => {
+    const shareAll = vi.fn(async () => {});
+    const m = missionOf('waypoints');
+    const u = setup(m, { probeTerrain: flatProbe(), shareAll, canShare: () => true, getLimits: () => ({ batteryMinutes: 30, maxWaypoints: 2, climbMs: 3 }) });
+    await u.run();
+    const all = u.el.querySelector('[data-compartilhar-todas]') as HTMLButtonElement | null;
+    expect(all).not.toBeNull();
+    expect(all!.disabled).toBe(true);
+    all!.click();
+    expect(shareAll).not.toHaveBeenCalled();
+    u.checkAll();
+    const code = u.el.querySelector('input[data-codigo="1"]') as HTMLInputElement;
+    code.value = 'AAA';
+    code.dispatchEvent(new Event('input'));
+    all!.click();
+    const files = (shareAll.mock.calls[0] as unknown as [{ name: string; bytes: Uint8Array }[]])[0];
+    expect(files.length).toBeGreaterThan(1);
+    expect(files[0].name).toBe('AAA.kmz');
+    expect(files[1].name).toBe('missao-parte-2.kmz');
+  });
+
+  it('uma parte só: sem o botão de todas juntas', async () => {
+    const u = setup(missionOf('waypoints'), { probeTerrain: flatProbe(), canShare: () => true });
+    await u.run();
+    expect(u.el.querySelector('[data-compartilhar-todas]')).toBeNull();
+  });
+
   it('sem suporte a compartilhar arquivos: não mostra o botão', async () => {
     const u = setup(missionOf('waypoints'), { probeTerrain: flatProbe(), canShare: () => false });
     await u.run();

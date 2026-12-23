@@ -1,4 +1,4 @@
-import { canShareFiles, shareBlob } from './share';
+import { canShareFiles, shareBlob, shareBlobs } from './share';
 import { t } from '../i18n/pt';
 import { prepareExport, planParts, type ExportPlan } from '../export/exportCheck';
 import { canDownload, type GateItem } from '../export/gate';
@@ -29,6 +29,8 @@ export interface ExportPanelDeps {
   download?: (name: string, bytes: Uint8Array) => void;
   /** Compartilhar o arquivo (AirDrop, WhatsApp, Arquivos). Padrão: janela do sistema. */
   share?: (name: string, bytes: Uint8Array) => Promise<unknown>;
+  /** Compartilhar todas as partes juntas. Padrão: janela do sistema com todos os arquivos. */
+  shareAll?: (files: { name: string; bytes: Uint8Array }[]) => Promise<unknown>;
   /** O aparelho sabe compartilhar arquivos? Padrão: canShareFiles(). */
   canShare?: () => boolean;
 }
@@ -91,6 +93,10 @@ export function renderExportPanel(el: HTMLElement, store: MissionStore, deps: Ex
   const share =
     deps.share ?? ((name: string, bytes: Uint8Array) => shareBlob(name, new Blob([bytes as BlobPart], { type: 'application/vnd.google-earth.kmz' })));
   const shareOk = (deps.canShare ?? (() => canShareFiles()))();
+  const shareAll =
+    deps.shareAll ??
+    ((files: { name: string; bytes: Uint8Array }[]) =>
+      shareBlobs(files.map((f) => ({ name: f.name, blob: new Blob([f.bytes as BlobPart], { type: 'application/vnd.google-earth.kmz' }) }))));
 
   el.textContent = '';
   el.classList.add('painel-exportar');
@@ -234,6 +240,7 @@ export function renderExportPanel(el: HTMLElement, store: MissionStore, deps: Ex
       const box = document.createElement('div');
       box.className = 'exportar-arquivos';
       box.append(heading(t.tituloArquivos));
+      const allNames: { name: () => string; bytes: Uint8Array }[] = [];
       for (const f of plan.files) {
         const row = document.createElement('div');
         row.className = 'exportar-parte';
@@ -249,6 +256,7 @@ export function renderExportPanel(el: HTMLElement, store: MissionStore, deps: Ex
         const err = para('erro erro-codigo');
         err.hidden = true;
         const name = (): string => kmzFileName(input.value, f.number);
+        allNames.push({ name, bytes: f.bytes });
         const b = button(t.botaoBaixarKmz(name()), () => {
           if (!canDownload(plan.gate, checked)) return;
           download(name(), f.bytes);
@@ -274,6 +282,16 @@ export function renderExportPanel(el: HTMLElement, store: MissionStore, deps: Ex
         }
         row.append(para('', t.linhaParte(f.number, f.total, f.waypoints, fmtMinutesNum(f.minutes))), label, para('dica', t.dicaCodigoDjiFly), err, b, ...extra);
         box.append(row);
+      }
+      if (shareOk && plan.files.length > 1) {
+        // todas as partes numa janela só (ex.: salvar as duas na pasta do atalho), com a mesma trava
+        const all = button(t.botaoCompartilharTodas(plan.files.length), () => {
+          if (!canDownload(plan.gate, checked)) return;
+          void shareAll(allNames.map((x) => ({ name: x.name(), bytes: x.bytes }))).catch(() => {});
+        }, 'primary');
+        all.dataset.compartilharTodas = '';
+        downloadButtons.push(all);
+        box.append(all, para('dica', t.dicaCompartilharTodas));
       }
       box.append(hint);
       result.append(box);

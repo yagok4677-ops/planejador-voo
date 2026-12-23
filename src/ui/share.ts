@@ -53,6 +53,25 @@ export async function shareBlob(
   return 'baixado';
 }
 
+/** Compartilha vários arquivos numa janela só (ex.: todas as partes da missão). Sem suporte, baixa um por um. */
+export async function shareBlobs(
+  items: { name: string; blob: Blob }[],
+  nav: ShareNav = navigator as ShareNav,
+  dl: (name: string, blob: Blob) => void = download,
+): Promise<'compartilhado' | 'baixado' | 'cancelado'> {
+  const files = items.map((i) => new File([i.blob], i.name, { type: i.blob.type || 'application/octet-stream' }));
+  if (canShareFiles(nav) && nav.canShare!({ files })) {
+    try {
+      await nav.share!({ files });
+      return 'compartilhado';
+    } catch (e) {
+      if ((e as { name?: string } | null)?.name === 'AbortError') return 'cancelado';
+    }
+  }
+  for (const i of items) dl(i.name, i.blob);
+  return 'baixado';
+}
+
 export async function shareText(name: string, text: string, type: string): Promise<void> {
   await shareBlob(name, new Blob([text], { type }));
 }

@@ -357,6 +357,8 @@ export const t = {
   barraFotosN: (n: string): string => `${n} fotos`,
   barraBateriasN: (n: string): string => `${n} bat.`,
   botaoCompartilharKmz: 'Compartilhar arquivo',
+  botaoCompartilharTodas: (n: number): string => `Compartilhar as ${n} partes juntas`,
+  dicaCompartilharTodas: 'Manda todas as partes de uma vez, na ordem (parte 1, parte 2…). Bom para salvar tudo numa pasta do app Arquivos.',
   dicaCompartilharKmz: 'Manda o arquivo já com o nome certo (AirDrop, WhatsApp, Arquivos). No controle, é só substituir.',
 } as const;
 
