@@ -74,6 +74,7 @@ describe('assistente na aba Parâmetros', () => {
     q<HTMLInputElement>('[data-field="obstaculoM"]').value = '110';
     q<HTMLButtonElement>('[data-action="ver-recomendacao"]').click();
     expect(el.textContent).toContain('Não voe em grade');
+    expect(el.textContent).not.toContain('m de altura');
     expect(q<HTMLButtonElement>('[data-action="aplicar-recomendacao"]').hidden).toBe(true);
     expect(store.get()).toBe(before);
   });

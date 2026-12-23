@@ -150,7 +150,8 @@ export function renderRecommendPanel(el: HTMLElement, store: MissionStore): void
       li.textContent = m;
       motivos.append(li);
     }
-    result.append(resumo, motivos);
+    // sem folga segura: só os avisos (nada de altura para o piloto copiar à mão)
+    if (rec.podeAplicar) result.append(resumo, motivos);
     if (rec.avisos.length > 0) {
       const avisos = document.createElement('ul');
       avisos.className = 'assistente-avisos';
