@@ -70,6 +70,41 @@ export const t = {
     'Em "Cotas", limite a Map Tiles API a 3.000 pedidos por dia: assim nunca passa do grátis.',
     'Copie a chave (começa com "AIza"), cole no campo acima e toque em Salvar.',
   ],
+  // ---- assistente de levantamento ----
+  recTitulo: 'Assistente: recomendar pelo lote',
+  recIntro: 'Conte como é o lote e o que você quer. O app sugere altura, velocidade, sobreposição e o tipo de grade. Você confere antes de aplicar.',
+  recObjetivo: 'O que você quer?',
+  recObjetivos: { planta: 'Planta / foto de cima do lote', modelo3d: 'Modelo 3D (casas, muros, fachadas)', topografia: 'Relevo / curvas de nível' },
+  recTerreno: 'Como é o terreno?',
+  recTerrenos: { plano: 'Plano', inclinado: 'Pouco inclinado', morro: 'Muito inclinado / morro' },
+  recObstaculo: 'Altura do obstáculo mais alto na área (m): casa, árvore, coqueiro, poste, prédio',
+  recDetalhe: 'Quanto detalhe?',
+  recDetalhes: { alto: 'Alto (voa mais baixo, mais fotos)', normal: 'Normal', rapido: 'Rápido (voa mais alto, menos fotos)' },
+  recVer: 'Ver recomendação',
+  recAplicar: 'Aplicar no planejamento',
+  recAplicado: 'Recomendação aplicada. Confira em Números antes de voar.',
+  recErroObstaculo: 'Informe a altura do obstáculo em metros (0 se não houver).',
+  recResumo: (modo: string, alt: number, gsd: string, f: number, l: number, cam: number, v: string): string =>
+    `${modo} · ${alt} m de altura · ${gsd} cm por pixel · sobreposição ${f}% / ${l}% · câmera ${cam}° · ${v} m/s`,
+  recModoArea: 'Grade simples',
+  recModoGradeDupla: 'Grade dupla',
+  recMotivoDetalhe: (alt: number, gsd: number): string =>
+    `${alt} m de altura dá o detalhe pedido (cerca de ${String(gsd).replace('.', ',')} cm por pixel).`,
+  recMotivoObstaculo: (alt: number, obst: number, folga: number): string =>
+    `${alt} m de altura para passar com pelo menos ${folga} m de folga acima do obstáculo de ${String(obst).replace('.', ',')} m.`,
+  recMotivoTeto: (max: number): string => `Altura limitada a ${max} m (limite legal e do app).`,
+  recMotivoMinimo: (min: number): string => `Altura mínima recomendada de ${min} m para segurança e para o processamento juntar bem as fotos.`,
+  recMotivoDesnivel: (extra: number): string => `Mais ${extra} m porque o terreno sobe: a altura do drone é contada a partir da decolagem.`,
+  recMotivoSobreposicao: (f: number, l: number, objetivo: 'planta' | 'modelo3d' | 'topografia', inclinado: boolean): string =>
+    `Sobreposição ${f}% na frente e ${l}% dos lados${objetivo === 'planta' ? '' : objetivo === 'modelo3d' ? ', mais alta para o 3D' : ', mais alta para o relevo'}${inclinado ? ' e no terreno inclinado' : ''}.`,
+  recMotivoGrade: (objetivo: 'planta' | 'modelo3d' | 'topografia'): string =>
+    objetivo === 'topografia' ? 'Grade simples com a câmera reta para baixo, bom para o relevo.' : 'Grade simples com a câmera reta para baixo, bom para a planta.',
+  recMotivoGradeDupla: 'Grade dupla (linhas cruzadas) com a câmera inclinada a 60°, para ver as paredes e montar o 3D.',
+  recMotivoVelocidade: (v: number, intervalo: number): string =>
+    `${String(v).replace('.', ',')} m/s mantém a sobreposição com a foto a cada ${intervalo} s no DJI Fly.`,
+  recAvisoDesnivel: 'Terreno inclinado: decole do ponto mais alto do lote e confira a altura sobre o chão em Números.',
+  recAvisoObstaculoAlto: (obst: number): string =>
+    `Obstáculo de ${String(obst).replace('.', ',')} m não deixa folga segura abaixo de 120 m. Não voe em grade sobre ele: afaste a área ou voe manualmente.`,
   placeholderMissoes: 'Suas missões salvas aparecerão aqui.',
   placeholderExportar: 'A exportação para o DJI Fly aparecerá aqui.',
   // ---- Tarefa 9: planejamento ----

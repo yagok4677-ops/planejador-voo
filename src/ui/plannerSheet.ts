@@ -1,6 +1,7 @@
 import { t } from '../i18n/pt';
 import { renderModePanel } from './modePanel';
 import { renderParamsPanel, type ParamsPanelDeps } from './paramsPanel';
+import { renderRecommendPanel } from './recommendPanel';
 import type { GroundCheck } from './groundCheck';
 import type { MissionStore } from './state';
 import { renderStatsPanel } from './statsPanel';
@@ -57,7 +58,9 @@ export function renderPlannerSheet(container: HTMLElement, store: MissionStore, 
   renderModePanel(bodies.get('modo')!, store);
   const params = document.createElement('div');
   const wps = document.createElement('div');
-  bodies.get('parametros')!.append(params, wps);
+  const assistente = document.createElement('div');
+  bodies.get('parametros')!.append(assistente, params, wps);
+  renderRecommendPanel(assistente, store);
   renderParamsPanel(params, store, deps);
   renderWaypointsPanel(wps, store);
   renderStatsPanel(bodies.get('numeros')!, store, { groundCheck: deps.groundCheck });

@@ -142,3 +142,14 @@ li.missao .acoes { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 /* Configurações: dicas em linha própria e o botão Salvar único bem visível */
 section[data-panel="config"] small { display: block; margin: 4px 0 12px; }
 button[data-action="salvar"] { display: block; width: 100%; max-width: 360px; margin: 16px 0; }
+
+/* assistente de levantamento (aba Parâmetros) */
+.assistente { margin: 8px 0 14px; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
+.assistente > button[data-action="abrir-assistente"] { width: 100%; min-height: 48px; font-weight: 600; }
+.assistente-grupo { border: 0; padding: 0; margin: 12px 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.assistente-grupo legend { font-weight: 600; margin-bottom: 6px; }
+.assistente-grupo button { min-height: 44px; }
+.assistente-grupo button[aria-pressed="true"] { background: var(--accent); color: #111; border-color: var(--accent); }
+.assistente-resultado { margin: 12px 0; padding: 10px 12px; border: 1px solid var(--accent); border-radius: 8px; }
+.assistente-resumo { font-weight: 600; margin: 0 0 6px; }
+.assistente-avisos { color: #ffb3b3; }
