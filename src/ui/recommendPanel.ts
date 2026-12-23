@@ -1,6 +1,6 @@
 import { parseNumberPt, t } from '../i18n/pt';
-import { cameraIntervalS } from '../mission/photoInterval';
-import { recomendar, type Detalhe, type Objetivo, type Recomendacao, type Situacao, type Terreno } from '../mission/recommend';
+import { buildMission } from '../mission/build';
+import { ALTURA_MINIMA_RECOMENDADA_M, recomendar, type Detalhe, type Objetivo, type Recomendacao, type Situacao, type Terreno } from '../mission/recommend';
 import type { MissionStore } from './state';
 
 const fmt1 = (n: number): string => new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(n);
@@ -66,7 +66,7 @@ export function renderRecommendPanel(el: HTMLElement, store: MissionStore): void
   obstInput.inputMode = 'decimal';
   obstInput.autocomplete = 'off';
   obstInput.dataset.field = 'obstaculoM';
-  obstInput.value = '0';
+  obstInput.value = ''; // obrigatório: o piloto precisa pensar no obstáculo mais alto
   obstInput.addEventListener('input', () => clearResult());
   obstLabel.append(obstSpan, obstInput);
 
@@ -93,6 +93,27 @@ export function renderRecommendPanel(el: HTMLElement, store: MissionStore): void
 
   let rec: Recomendacao | null = null;
 
+  /**
+   * Com área já desenhada: a rota exige área maior que uma foto. Se a altura recomendada não couber, baixa a altura
+   * (sem passar da folga segura) até a rota montar; não cabendo, a recomendação sai sem Aplicar.
+   */
+  function fitToArea(s: Situacao): Recomendacao {
+    const first = recomendar(s);
+    const m = store.get();
+    if (!m.polygon || !first.podeAplicar) return first;
+    const fits = (r: Recomendacao): boolean => {
+      const b = buildMission({ ...m, mode: r.mode, params: { ...m.params, ...r.params } });
+      return b.ok || b.error !== t.erroPoligonoPequeno; // outros erros (ex.: área cruzada) aparecem no painel normal
+    };
+    if (fits(first)) return first;
+    for (let cap = first.params.altitudeM - 1; cap >= ALTURA_MINIMA_RECOMENDADA_M; cap--) {
+      const r = recomendar(s, { maxAltitudeM: cap });
+      if (!r.podeAplicar) return r;
+      if (fits(r)) return r;
+    }
+    return recomendar(s, { maxAltitudeM: ALTURA_MINIMA_RECOMENDADA_M - 1 });
+  }
+
   function clearResult(): void {
     rec = null;
     result.hidden = true;
@@ -105,12 +126,12 @@ export function renderRecommendPanel(el: HTMLElement, store: MissionStore): void
   ver.addEventListener('click', () => {
     clearResult();
     const obst = parseNumberPt(obstInput.value);
-    if (obst === null || obst < 0) {
+    if (obstInput.value.trim() === '' || obst === null || obst < 0) {
       msg.textContent = t.recErroObstaculo;
       msg.classList.add('error');
       return;
     }
-    rec = recomendar({ ...sit, obstaculoM: obst }, cameraIntervalS(store.get().params));
+    rec = fitToArea({ ...sit, obstaculoM: obst });
     const p = rec.params;
     const resumo = document.createElement('p');
     resumo.className = 'assistente-resumo';
@@ -141,15 +162,16 @@ export function renderRecommendPanel(el: HTMLElement, store: MissionStore): void
       result.append(avisos);
     }
     result.hidden = false;
-    aplicar.hidden = false;
+    aplicar.hidden = !rec.podeAplicar;
   });
 
   aplicar.addEventListener('click', () => {
     if (!rec) return;
     const r = rec;
-    store.update((m) => ({ ...m, mode: r.mode, params: { ...m.params, ...r.params, photoIntervalS: cameraIntervalS(m.params) } }));
+    if (!r.podeAplicar) return;
+    store.update((m) => ({ ...m, mode: r.mode, params: { ...m.params, ...r.params } }));
     clearResult();
-    msg.textContent = t.recAplicado;
+    msg.textContent = store.get().polygon ? t.recAplicado : t.recAplicadoDesenhe;
   });
 
   body.append(
@@ -164,4 +186,6 @@ export function renderRecommendPanel(el: HTMLElement, store: MissionStore): void
     msg,
   );
   el.append(toggle, body);
+  // missão mudou (intervalo, área, outra missão aberta): a recomendação antiga não vale mais
+  store.onMissionChange(() => clearResult());
 }
