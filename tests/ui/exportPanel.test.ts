@@ -49,6 +49,7 @@ describe('painel Exportar', () => {
     expect(u.el.textContent).toContain(t.bloqueioSemRelevo);
     expect(u.el.textContent).toContain(t.relevoSemMapa);
     expect(u.baixar()).toHaveLength(0);
+    expect(u.boxes()).toHaveLength(0); // com bloqueio, nada para marcar
   });
 
   it('relevo conferido: download só depois de marcar todo o checklist; baixa os bytes conferidos', async () => {

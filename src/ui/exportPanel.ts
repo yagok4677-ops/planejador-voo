@@ -188,8 +188,11 @@ export function renderExportPanel(el: HTMLElement, store: MissionStore, deps: Ex
       }
       result.append(box);
     };
-    checkboxes(t.tituloConfirmacoes, plan.gate.confirmations, 'exportar-confirmacoes');
-    checkboxes(t.tituloChecklist, plan.gate.checklist, 'exportar-checklist');
+    // com bloqueio não há o que confirmar: primeiro corrigir
+    if (plan.gate.blocks.length === 0) {
+      checkboxes(t.tituloConfirmacoes, plan.gate.confirmations, 'exportar-confirmacoes');
+      checkboxes(t.tituloChecklist, plan.gate.checklist, 'exportar-checklist');
+    }
 
     if (plan.files.length > 0) {
       const box = document.createElement('div');
