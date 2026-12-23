@@ -79,6 +79,32 @@ describe('painel Exportar', () => {
     expect((await parseKmz(bytes)).points).toHaveLength(4);
   });
 
+  it('Compartilhar o arquivo: mesma trava da conferência e o nome do código do DJI Fly', async () => {
+    const share = vi.fn(async () => {});
+    const u = setup(missionOf('waypoints'), { probeTerrain: flatProbe(), share, canShare: () => true });
+    await u.run();
+    const sh = u.el.querySelector('[data-compartilhar="1"]') as HTMLButtonElement;
+    expect(sh.disabled).toBe(true);
+    sh.click();
+    expect(share).not.toHaveBeenCalled();
+    u.checkAll();
+    expect(sh.disabled).toBe(false);
+    const code = u.el.querySelector('input[data-codigo="1"]') as HTMLInputElement;
+    code.value = 'ABC-123';
+    code.dispatchEvent(new Event('input'));
+    sh.click();
+    expect(share).toHaveBeenCalledTimes(1);
+    const [name, bytes] = share.mock.calls[0] as unknown as [string, Uint8Array];
+    expect(name).toBe('ABC-123.kmz');
+    expect((await parseKmz(bytes)).points).toHaveLength(4);
+  });
+
+  it('sem suporte a compartilhar arquivos: não mostra o botão', async () => {
+    const u = setup(missionOf('waypoints'), { probeTerrain: flatProbe(), canShare: () => false });
+    await u.run();
+    expect(u.el.querySelector('[data-compartilhar]')).toBeNull();
+  });
+
   it('código do DJI Fly: o arquivo sai com esse nome; código inválido mostra erro e usa o nome padrão', async () => {
     const u = setup(missionOf('waypoints'), { probeTerrain: flatProbe() });
     await u.run();

@@ -153,3 +153,81 @@ button[data-action="salvar"] { display: block; width: 100%; max-width: 360px; ma
 .assistente-resultado { margin: 12px 0; padding: 10px 12px; border: 1px solid var(--accent); border-radius: 8px; }
 .assistente-resumo { font-weight: 600; margin: 0 0 6px; }
 .assistente-avisos { color: #ffb3b3; }
+
+/* ——— tela de voo (estilo Map Pilot Pro) ——— */
+.sheet.recolhido { display: none; }
+.sheet { z-index: 30; }
+.barra-voo {
+  position: absolute; z-index: 20; top: calc(6px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%);
+  width: min(760px, calc(100% - 12px)); background: rgba(12, 12, 12, 0.86); border-radius: 12px;
+  -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); box-shadow: 0 4px 18px rgba(0, 0, 0, 0.45);
+}
+.barra-ajustes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 2px; padding: 6px; }
+.ajuste {
+  display: flex; flex-direction: column; align-items: center; gap: 2px; min-height: 64px; padding: 6px 2px;
+  background: transparent; border: 0; border-radius: 8px; color: #fff; font: inherit; cursor: pointer;
+}
+.ajuste-icone { color: var(--accent); line-height: 0; }
+.ajuste-nome { font-size: 11px; color: #bbb; }
+.ajuste-valor { font-size: 14px; font-weight: 700; white-space: nowrap; }
+.ajuste[aria-expanded="true"] { background: rgba(245, 166, 35, 0.18); }
+.ajuste[aria-expanded="true"] .ajuste-nome, .ajuste[aria-expanded="true"] .ajuste-valor { color: var(--accent); }
+.ajuste-editor { border-top: 1px solid #333; padding: 8px 12px 10px; }
+.ajuste-frase { margin: 0 0 6px; font-size: 14px; color: #ddd; text-align: center; }
+.ajuste-aviso { margin: 6px 0 0; color: var(--warn); font-size: 14px; font-weight: 600; }
+.ajuste-regua { display: flex; align-items: center; gap: 10px; margin: 6px 0; }
+.ajuste-regua-nome { width: 64px; font-size: 13px; color: #bbb; }
+.ajuste-regua input[type="range"] { flex: 1; accent-color: var(--accent); height: 32px; }
+.ajuste-menos, .ajuste-mais {
+  width: 44px; height: 44px; flex: none; border-radius: 50%; border: 0; background: #fff; color: #111;
+  font-size: 26px; font-weight: 700; line-height: 1; cursor: pointer;
+}
+.ajuste-menos:disabled, .ajuste-mais:disabled { opacity: 0.35; }
+.ajuste-opcoes { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 8px; }
+.ajuste-opcoes button {
+  min-height: 48px; border-radius: 8px; border: 1px solid #444; background: #1d1d1d; color: #fff; font: inherit; font-weight: 600; cursor: pointer;
+}
+.ajuste-opcoes button[aria-pressed="true"] { background: var(--accent); color: #111; border-color: var(--accent); }
+
+.lado { position: absolute; z-index: 15; display: flex; flex-direction: column; gap: 8px; top: 50%; transform: translateY(-50%); }
+.lado-esquerdo { left: calc(8px + env(safe-area-inset-left)); }
+.lado-direito { right: calc(8px + env(safe-area-inset-right)); width: min(220px, 46vw); }
+.lado-direito .previa { padding: 0; background: rgba(12, 12, 12, 0.86); border-radius: 12px; padding: 6px; }
+.lado-botao {
+  min-height: 48px; padding: 0 14px; border-radius: 24px; border: 0; background: rgba(12, 12, 12, 0.86);
+  color: #fff; font: inherit; font-weight: 600; cursor: pointer; box-shadow: 0 2px 10px rgba(0, 0, 0, 0.4);
+}
+
+.barra-resumo {
+  position: absolute; z-index: 20; left: 50%; transform: translateX(-50%); bottom: 8px;
+  width: min(760px, calc(100% - 12px)); display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+  padding: 8px 10px; background: rgba(12, 12, 12, 0.86); border-radius: 12px; box-shadow: 0 4px 18px rgba(0, 0, 0, 0.45);
+}
+.resumo-info { display: flex; flex-wrap: wrap; gap: 6px; flex: 1 1 260px; align-items: center; }
+.resumo-chip { background: #222; border-radius: 14px; padding: 4px 10px; font-weight: 700; font-size: 14px; }
+.resumo-dica { color: var(--accent); font-weight: 600; font-size: 14px; }
+.resumo-avisos { min-height: 36px; border-radius: 18px; border: 1px solid #2f6b40; background: #12301b; color: var(--ok); font: inherit; font-size: 13px; font-weight: 700; padding: 0 12px; cursor: pointer; }
+.resumo-avisos.perigo { border-color: #7a2a2a; background: #3a1414; color: var(--danger); }
+.resumo-msg { font-size: 13px; color: var(--ok); }
+.resumo-msg.erro { color: var(--danger); }
+.resumo-acoes { position: relative; display: flex; gap: 6px; margin-left: auto; }
+.resumo-botao { min-height: 44px; padding: 0 12px; border-radius: 10px; border: 0; background: #262626; color: #fff; font: inherit; font-weight: 700; cursor: pointer; }
+.resumo-botao[data-action="salvar-missao"] { background: var(--accent); color: #111; }
+.compartilhar-menu {
+  position: absolute; right: 0; bottom: calc(100% + 8px); width: 270px; background: #1a1a1a; border: 1px solid #444;
+  border-radius: 12px; padding: 6px; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5);
+}
+.compartilhar-menu button { display: block; width: 100%; text-align: left; padding: 10px; background: none; border: 0; border-radius: 8px; color: #fff; font: inherit; cursor: pointer; }
+.compartilhar-menu button:hover { background: #262626; }
+.compartilhar-menu small { display: block; color: #aaa; font-size: 12px; margin-top: 2px; }
+
+/* celular deitado / tela larga: todos os ajustes numa fileira só, como no Map Pilot */
+@media (min-width: 700px), (orientation: landscape) {
+  .barra-ajustes { grid-template-columns: repeat(auto-fit, minmax(72px, 1fr)); }
+}
+/* celular em pé: botões dos lados descem para não cobrir a área */
+@media (orientation: portrait) and (max-width: 699px) {
+  .lado { top: auto; transform: none; bottom: 150px; }
+  .lado-botao { min-height: 44px; padding: 0 12px; font-size: 14px; }
+  .ajuste { min-height: 58px; }
+}

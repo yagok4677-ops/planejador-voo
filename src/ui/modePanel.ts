@@ -4,7 +4,7 @@ import { t } from '../i18n/pt';
 import type { MissionMode } from '../mission/types';
 import type { MissionStore } from './state';
 
-const MODES: { mode: MissionMode; label: string }[] = [
+export const MODES: { mode: MissionMode; label: string }[] = [
   { mode: 'area', label: t.modoArea },
   { mode: 'gradeDupla', label: t.modoGradeDupla },
   { mode: 'orbita', label: t.modoOrbita },
@@ -16,6 +16,13 @@ const MODES: { mode: MissionMode; label: string }[] = [
  * e os outros parâmetros; a inclinação da câmera vem do padrão do novo modo. Ao entrar em Área/Grade dupla com
  * velocidade acima do limite das fotos, a velocidade volta à padrão (paramsForPhotoMode).
  */
+/** Troca o tipo de missão mantendo a geometria (mesma regra do painel de modo). */
+export function changeMode(store: MissionStore, mode: MissionMode): void {
+  store.update((m) =>
+    m.mode === mode ? m : { ...m, mode, params: paramsForPhotoMode(mode, { ...m.params, gimbalPitchDeg: defaultParams(mode).gimbalPitchDeg }) },
+  );
+}
+
 export function renderModePanel(el: HTMLElement, store: MissionStore): void {
   el.textContent = '';
   el.classList.add('painel-modo');
@@ -24,13 +31,7 @@ export function renderModePanel(el: HTMLElement, store: MissionStore): void {
     b.type = 'button';
     b.dataset.mode = mode;
     b.textContent = label;
-    b.addEventListener('click', () =>
-      store.update((m) =>
-        m.mode === mode
-          ? m
-          : { ...m, mode, params: paramsForPhotoMode(mode, { ...m.params, gimbalPitchDeg: defaultParams(mode).gimbalPitchDeg }) },
-      ),
-    );
+    b.addEventListener('click', () => changeMode(store, mode));
     el.append(b);
     return b;
   });

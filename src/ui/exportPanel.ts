@@ -1,3 +1,4 @@
+import { canShareFiles, shareBlob } from './share';
 import { t } from '../i18n/pt';
 import { prepareExport, planParts, type ExportPlan } from '../export/exportCheck';
 import { canDownload, type GateItem } from '../export/gate';
@@ -26,6 +27,10 @@ export interface ExportPanelDeps {
   probeTerrain?: (points: LngLat[], signal?: AbortSignal) => Promise<TerrainProbe | null>;
   now?: () => number;
   download?: (name: string, bytes: Uint8Array) => void;
+  /** Compartilhar o arquivo (AirDrop, WhatsApp, Arquivos). Padrão: janela do sistema. */
+  share?: (name: string, bytes: Uint8Array) => Promise<unknown>;
+  /** O aparelho sabe compartilhar arquivos? Padrão: canShareFiles(). */
+  canShare?: () => boolean;
 }
 
 function defaultDownload(name: string, bytes: Uint8Array): void {
@@ -83,6 +88,9 @@ export function renderExportPanel(el: HTMLElement, store: MissionStore, deps: Ex
   const getLimits = deps.getLimits ?? flightLimits;
   const now = deps.now ?? (() => Date.now());
   const download = deps.download ?? defaultDownload;
+  const share =
+    deps.share ?? ((name: string, bytes: Uint8Array) => shareBlob(name, new Blob([bytes as BlobPart], { type: 'application/vnd.google-earth.kmz' })));
+  const shareOk = (deps.canShare ?? (() => canShareFiles()))();
 
   el.textContent = '';
   el.classList.add('painel-exportar');
@@ -253,7 +261,18 @@ export function renderExportPanel(el: HTMLElement, store: MissionStore, deps: Ex
           b.textContent = t.botaoBaixarKmz(name());
         });
         downloadButtons.push(b);
-        row.append(para('', t.linhaParte(f.number, f.total, f.waypoints, fmtMinutesNum(f.minutes))), label, para('dica', t.dicaCodigoDjiFly), err, b);
+        const extra: HTMLElement[] = [];
+        if (shareOk) {
+          // mesma trava do baixar: só depois de marcar a conferência
+          const sh = button(t.botaoCompartilharKmz, () => {
+            if (!canDownload(plan.gate, checked)) return;
+            void share(name(), f.bytes).catch(() => {});
+          }, 'secundario');
+          sh.dataset.compartilhar = String(f.number);
+          downloadButtons.push(sh);
+          extra.push(sh, para('dica', t.dicaCompartilharKmz));
+        }
+        row.append(para('', t.linhaParte(f.number, f.total, f.waypoints, fmtMinutesNum(f.minutes))), label, para('dica', t.dicaCodigoDjiFly), err, b, ...extra);
         box.append(row);
       }
       box.append(hint);

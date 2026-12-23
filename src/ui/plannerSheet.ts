@@ -7,17 +7,24 @@ import type { MissionStore } from './state';
 import { renderStatsPanel } from './statsPanel';
 import { renderWaypointsPanel } from './waypointsPanel';
 
-type SheetTab = 'modo' | 'parametros' | 'numeros';
+export type SheetTab = 'modo' | 'parametros' | 'numeros';
 
 export interface PlannerSheetDeps extends ParamsPanelDeps {
   /** Monta os controles da prévia 3D (ficam visíveis mesmo com o painel recolhido). */
   mountPreview?: (el: HTMLElement) => void;
   /** Conferência de altura sobre o terreno (publicada pela prévia, mostrada em Números). */
   groundCheck?: GroundCheck;
+  /** Começa aberto (padrão true). A tela de voo começa fechado e abre por "Ajustes". */
+  startOpen?: boolean;
+}
+
+export interface PlannerSheetApi {
+  /** Abre o painel na aba indicada. */
+  open(tab: SheetTab): void;
 }
 
 /** Painel inferior recolhível sobre o mapa: Modo · Parâmetros · Números. */
-export function renderPlannerSheet(container: HTMLElement, store: MissionStore, deps: PlannerSheetDeps = {}): void {
+export function renderPlannerSheet(container: HTMLElement, store: MissionStore, deps: PlannerSheetDeps = {}): PlannerSheetApi {
   const sheet = document.createElement('div');
   sheet.className = 'sheet';
 
@@ -84,5 +91,11 @@ export function renderPlannerSheet(container: HTMLElement, store: MissionStore, 
   sheet.append(toggle, preview, tabs, content);
   container.append(sheet);
   select('modo');
-  setOpen(true);
+  setOpen(deps.startOpen ?? true);
+  return {
+    open(tab) {
+      select(tab);
+      setOpen(true);
+    },
+  };
 }

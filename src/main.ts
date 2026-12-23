@@ -1,10 +1,12 @@
 import './style.css';
 import { t } from './i18n/pt';
 import type { Mission } from './mission/types';
-import { listMissions, saveMission } from './store/db';
+import { exportMissionJson, listMissions, saveMission } from './store/db';
 import { startAutosave } from './ui/autosave';
 import { renderMissionsPanel } from './ui/missionsPanel';
 import { renderPlannerSheet } from './ui/plannerSheet';
+import { renderFlightBar } from './ui/flightBar';
+import { missionFileName, shareText } from './ui/share';
 import { renderInstallHint } from './ui/installHint';
 import { renderOfflineBanner, watchConnectivity } from './ui/offline';
 import { renderPreviewControls, type PreviewBackend } from './ui/previewControls';
@@ -53,8 +55,14 @@ async function start(app: HTMLElement): Promise<void> {
 
   // a prévia 3D confere a altura sobre o terreno; o painel de números mostra se foi conferida
   const groundCheck = createGroundCheck();
-  renderPlannerSheet(shell.panel('mapa'), store, {
+  // tela de voo no estilo Map Pilot: ajustes no alto, resumo + Salvar/Compartilhar embaixo; o resto em "Ajustes"
+  const sheet = renderPlannerSheet(shell.panel('mapa'), store, { groundCheck, startOpen: false });
+  renderFlightBar(shell.panel('mapa'), store, {
     groundCheck,
+    save: saveMission,
+    openMore: (tab) => sheet.open(tab),
+    onShareKmz: () => shell.select('exportar'),
+    shareMission: (m) => shareText(missionFileName(m.name), exportMissionJson(m), 'application/json'),
     mountPreview: (el) => renderPreviewControls(el, store, { getBackend: () => previewBackend, groundCheck }),
   });
   const offline = renderOfflineBanner(shell.panel('mapa'));
