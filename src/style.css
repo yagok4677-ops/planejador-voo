@@ -132,3 +132,13 @@ li.missao .acoes { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 .exportar-parte button { margin-top: 8px; width: 100%; }
 .exportar-parte button:disabled { opacity: 0.45; }
 .exportar-guia ol, .exportar-guia ul { padding-left: 20px; line-height: 1.4; }
+
+/* foto de satélite: botão Google/Mapbox e créditos do Google (canto superior esquerdo, longe do logo do Mapbox) */
+.sat-controle { position: absolute; top: 10px; left: 10px; z-index: 2; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; max-width: min(70%, 420px); pointer-events: none; }
+.sat-controle > * { pointer-events: auto; }
+.sat-controle button { min-height: 36px; padding: 0 12px; font-size: 14px; }
+.google-credito { margin: 0; padding: 2px 6px; border-radius: 4px; background: rgba(255, 255, 255, 0.85); color: #222; font-size: 11px; line-height: 1.3; }
+.sat-aviso { margin: 0; padding: 6px 8px; border-radius: 6px; background: rgba(17, 17, 17, 0.9); color: #ffb3b3; font-size: 13px; }
+/* Configurações: dicas em linha própria e o botão Salvar único bem visível */
+section[data-panel="config"] small { display: block; margin: 4px 0 12px; }
+button[data-action="salvar"] { display: block; width: 100%; max-width: 360px; margin: 16px 0; }

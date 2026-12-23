@@ -12,6 +12,7 @@ import { renderExportPanel } from './ui/exportPanel';
 import type { Map as MapboxMap } from 'mapbox-gl';
 import { createGroundCheck } from './ui/groundCheck';
 import { getToken } from './ui/settings';
+import { getGoogleKey } from './map/googleSatellite';
 import { createShell } from './ui/shell';
 import { createMissionStore, missionAnchor, newMission } from './ui/state';
 
@@ -32,12 +33,17 @@ async function start(app: HTMLElement): Promise<void> {
     getToken,
     // mapbox-gl e o desenho só são carregados quando há token (import dinâmico)
     createMap: async (el, token) => {
-      const [{ createMap }, { attachDraw }, { createPreviewBackend }] = await Promise.all([
+      const [{ createMap }, { attachDraw }, { createPreviewBackend }, { attachGoogleImagery }] = await Promise.all([
         import('./map/map'),
         import('./map/draw'),
         import('./map/preview3d'),
+        import('./map/imagery'),
       ]);
       const map = createMap(el, token, missionAnchor(store.get()));
+      // foto de satélite do Google (opcional): só com chave salva neste aparelho
+      const googleKey = getGoogleKey();
+      // (ligada logo após criar o mapa, antes do style.load)
+      if (googleKey) attachGoogleImagery(map, googleKey, {});
       attachDraw(map, store);
       previewBackend = createPreviewBackend(map);
       mapInstance = map;

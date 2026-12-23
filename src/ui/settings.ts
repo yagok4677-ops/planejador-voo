@@ -2,6 +2,7 @@ import { MINI5PRO } from '../drone/mini5pro';
 import { parseNumberPt, t } from '../i18n/pt';
 import type { FlightLimits } from './derive';
 import { fmtInput } from './format';
+import { getGoogleKey, isValidGoogleKeyFormat, setGoogleKey } from '../map/googleSatellite';
 
 const KEY = 'mapboxToken';
 const BATTERY_KEY = 'batteryMinutes';
@@ -78,7 +79,7 @@ export interface SettingsApi {
   showMessage(text: string, isError?: boolean): void;
 }
 
-export function renderSettings(el: HTMLElement, opts: { onSaved: (token: string) => void }): SettingsApi {
+export function renderSettings(el: HTMLElement, opts: { onSaved: (token: string, changed: boolean) => void }): SettingsApi {
   el.textContent = '';
   const h = document.createElement('h2');
   h.textContent = t.tituloConfig;
@@ -87,56 +88,32 @@ export function renderSettings(el: HTMLElement, opts: { onSaved: (token: string)
   msg.className = 'msg';
   msg.setAttribute('role', 'alert');
 
-  const label = document.createElement('label');
-  label.textContent = t.rotuloToken;
-  const input = document.createElement('input');
-  input.type = 'text';
-  input.autocomplete = 'off';
-  input.autocapitalize = 'off';
-  input.spellcheck = false;
-  input.value = getToken() ?? '';
-  label.append(input);
-
-  const btn = document.createElement('button');
-  btn.type = 'button';
-  btn.className = 'primary';
-  btn.textContent = t.botaoSalvar;
-
-  const api: SettingsApi = {
-    showMessage(text, isError = true) {
-      msg.textContent = text;
-      msg.classList.toggle('error', isError);
-    },
+  const textInput = (value: string, field: string): HTMLInputElement => {
+    const i = document.createElement('input');
+    i.type = 'text';
+    i.autocomplete = 'off';
+    i.autocapitalize = 'off';
+    i.spellcheck = false;
+    i.dataset.field = field;
+    i.value = value;
+    return i;
   };
 
-  btn.addEventListener('click', () => {
-    const token = input.value.trim();
-    if (!isValidTokenFormat(token)) {
-      api.showMessage(t.erroTokenFormato);
-      return;
-    }
-    if (!setToken(token)) {
-      api.showMessage(t.erroSalvarConfig);
-      return;
-    }
-    api.showMessage(t.tokenSalvo, false);
-    opts.onSaved(token);
-  });
+  // token do Mapbox (primeiro campo)
+  const label = document.createElement('label');
+  label.textContent = t.rotuloToken;
+  const input = textInput(getToken() ?? '', 'mapboxToken');
+  label.append(input);
 
-  const guide = document.createElement('section');
-  const gh = document.createElement('h3');
-  gh.textContent = t.guiaTitulo;
-  const ol = document.createElement('ol');
-  for (const step of t.guiaPassos) {
-    const li = document.createElement('li');
-    li.textContent = step;
-    ol.append(li);
-  }
-  guide.append(gh, ol);
+  // chave do Google (opcional)
+  const gLabel = document.createElement('label');
+  gLabel.textContent = t.rotuloGoogle;
+  const gInput = textInput(getGoogleKey() ?? '', 'googleKey');
+  gLabel.append(gInput);
+  const gHint = document.createElement('small');
+  gHint.textContent = t.dicaGoogle;
 
   // tempo útil por bateria
-  const battery = document.createElement('section');
-  battery.className = 'config-bateria';
   const bLabel = document.createElement('label');
   bLabel.textContent = t.rotuloBateria;
   const bInput = document.createElement('input');
@@ -148,23 +125,66 @@ export function renderSettings(el: HTMLElement, opts: { onSaved: (token: string)
   bLabel.append(bInput);
   const bHint = document.createElement('small');
   bHint.textContent = t.dicaBateria;
-  const bBtn = document.createElement('button');
-  bBtn.type = 'button';
-  bBtn.className = 'secundario';
-  bBtn.dataset.action = 'salvar-bateria';
-  bBtn.textContent = t.botaoSalvar;
-  const bMsg = document.createElement('p');
-  bMsg.className = 'msg msg-bateria';
-  bMsg.setAttribute('role', 'alert');
-  bBtn.addEventListener('click', () => {
-    const n = parseNumberPt(bInput.value);
-    // inválido ou sem armazenamento: o valor guardado não muda
-    const r = n === null ? 'invalido' : saveBatteryMinutes(n);
-    bMsg.textContent = r === 'ok' ? t.bateriaSalva : r === 'erro' ? t.erroSalvarConfig : t.erroBateria;
-    bMsg.classList.toggle('error', r !== 'ok');
-  });
-  battery.append(bLabel, bHint, bBtn, bMsg);
 
-  el.append(h, msg, label, btn, battery, guide);
+  // um botão só salva tudo
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'primary';
+  btn.dataset.action = 'salvar';
+  btn.textContent = t.botaoSalvar;
+
+  const api: SettingsApi = {
+    showMessage(text, isError = true) {
+      msg.textContent = text;
+      msg.classList.toggle('error', isError);
+    },
+  };
+
+  btn.addEventListener('click', () => {
+    const token = input.value.trim();
+    const gKey = gInput.value.trim();
+    const minutes = parseNumberPt(bInput.value);
+    // confere tudo antes: com qualquer campo inválido, nada é salvo
+    if (token !== '' && !isValidTokenFormat(token)) return api.showMessage(t.erroTokenFormato);
+    if (gKey !== '' && !isValidGoogleKeyFormat(gKey)) return api.showMessage(t.erroGoogleFormato);
+    if (minutes === null || !validBattery(minutes)) return api.showMessage(t.erroBateria);
+
+    const changed = (token !== '' && token !== (getToken() ?? '')) || gKey !== (getGoogleKey() ?? '');
+    if (token !== '' && !setToken(token)) return api.showMessage(t.erroSalvarConfig);
+    if (gKey !== (getGoogleKey() ?? '') && !setGoogleKey(gKey)) return api.showMessage(t.erroSalvarConfig);
+    if (saveBatteryMinutes(minutes) !== 'ok') return api.showMessage(t.erroSalvarConfig);
+    input.value = token;
+    gInput.value = gKey;
+    api.showMessage(t.configSalva, false);
+    if (token !== '') opts.onSaved(token, changed);
+  });
+
+  const guideSection = (title: string, steps: readonly string[]): HTMLElement => {
+    const sec = document.createElement('section');
+    const gh = document.createElement('h3');
+    gh.textContent = title;
+    const ol = document.createElement('ol');
+    for (const step of steps) {
+      const li = document.createElement('li');
+      li.textContent = step;
+      ol.append(li);
+    }
+    sec.append(gh, ol);
+    return sec;
+  };
+  const origin = typeof location !== 'undefined' ? location.origin : '';
+
+  el.append(
+    h,
+    msg,
+    label,
+    gLabel,
+    gHint,
+    bLabel,
+    bHint,
+    btn,
+    guideSection(t.guiaTitulo, t.guiaPassos),
+    guideSection(t.guiaGoogleTitulo, t.guiaGooglePassos(origin)),
+  );
   return api;
 }

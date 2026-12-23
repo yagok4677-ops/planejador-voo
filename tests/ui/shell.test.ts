@@ -114,6 +114,30 @@ describe('shell', () => {
     expect(tab(root, 'mapa').getAttribute('aria-selected')).toBe('true');
   });
 
+  it('recusa da foto do Google não é tratada como token do Mapbox recusado', async () => {
+    const { map, handlers } = fakeMap();
+    createShell(root, { getToken: () => 'pk.x', createMap: vi.fn().mockResolvedValue(map) });
+    await flush();
+    handlers.error({ sourceId: 'google-satellite', error: { status: 403 } });
+    expect(tab(root, 'mapa').getAttribute('aria-selected')).toBe('true');
+    expect(panel(root, 'config').textContent).not.toContain(t.erroTokenInvalido);
+  });
+
+  it('salvar sem mudar token/chave não recarrega; depois de token recusado, salvar recarrega (tentar de novo)', async () => {
+    const { map, handlers } = fakeMap();
+    const reload = vi.fn();
+    createShell(root, { getToken: () => 'pk.mesmo', createMap: vi.fn().mockResolvedValue(map), reload });
+    await flush();
+    localStorage.setItem('mapboxToken', 'pk.mesmo');
+    const save = () => (panel(root, 'config').querySelector('[data-action="salvar"]') as HTMLButtonElement).click();
+    (panel(root, 'config').querySelector('input') as HTMLInputElement).value = 'pk.mesmo';
+    save();
+    expect(reload).not.toHaveBeenCalled();
+    handlers.error({ error: { status: 403 } });
+    save();
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+
   it('salvar token com mapa já existente recarrega a página', async () => {
     const { map } = fakeMap();
     const reload = vi.fn();

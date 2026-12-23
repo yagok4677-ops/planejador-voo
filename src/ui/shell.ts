@@ -1,4 +1,5 @@
 import { t } from '../i18n/pt';
+import { isGoogleError } from '../map/googleSatellite';
 import { renderSettings, type SettingsApi } from './settings';
 
 /** Interface mínima do mapa usada pelo shell (permite injetar um falso nos testes). */
@@ -29,6 +30,8 @@ const TABS: { name: TabName; label: string }[] = [
 ];
 
 function isAuthError(e: unknown): boolean {
+  // recusa da foto do Google não é problema do token do Mapbox (a camada do Google cuida disso)
+  if (isGoogleError(e)) return false;
   const err = (e as { error?: { status?: number; message?: string } } | null)?.error;
   if (!err) return false;
   if (err.status === 401 || err.status === 403) return true;
@@ -119,10 +122,13 @@ export function createShell(root: HTMLElement, deps: ShellDeps): Shell {
   }
 
   const settings: SettingsApi = renderSettings(panels.get('config')!, {
-    onSaved: (token) => {
+    onSaved: (token, changed) => {
+      // só recarrega se mudou token/chave ou se o token tinha sido recusado (tentar de novo)
+      const retry = tokenErrorShown;
       tokenErrorShown = false;
-      if (map) reload();
-      else {
+      if (map) {
+        if (changed || retry) reload();
+      } else {
         mapRequested = false;
         startMap(token);
       }

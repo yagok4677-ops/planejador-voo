@@ -2,6 +2,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { flightLimits, getBatteryMinutes, getToken, isValidTokenFormat, onFlightSettingsChange, renderSettings, setBatteryMinutes, setToken } from '../../src/ui/settings';
 import { MINI5PRO } from '../../src/drone/mini5pro';
+import { getGoogleKey } from '../../src/map/googleSatellite';
 import { t } from '../../src/i18n/pt';
 
 beforeEach(() => localStorage.clear());
@@ -43,7 +44,62 @@ describe('renderSettings', () => {
     input.value = '  pk.abc.def ';
     btn.click();
     expect(getToken()).toBe('pk.abc.def');
-    expect(onSaved).toHaveBeenCalledWith('pk.abc.def');
+    expect(onSaved).toHaveBeenCalledWith('pk.abc.def', true);
+  });
+  it('um botão Salvar só: salva token, chave do Google e bateria juntos', () => {
+    const { el, input, onSaved } = setup();
+    expect(el.querySelectorAll('button')).toHaveLength(1);
+    const g = el.querySelector('[data-field="googleKey"]') as HTMLInputElement;
+    const b = el.querySelector('[data-field="batteryMinutes"]') as HTMLInputElement;
+    input.value = 'pk.um';
+    g.value = 'AIza' + 'c'.repeat(35);
+    b.value = '25';
+    (el.querySelector('[data-action="salvar"]') as HTMLButtonElement).click();
+    expect(getToken()).toBe('pk.um');
+    expect(getGoogleKey()).toBe('AIza' + 'c'.repeat(35));
+    expect(getBatteryMinutes()).toBe(25);
+    expect(el.textContent).toContain(t.configSalva);
+    expect(onSaved).toHaveBeenLastCalledWith('pk.um', true);
+    // salvar de novo sem mudar token/chave: avisa que nada mudou no mapa
+    b.value = '22';
+    (el.querySelector('[data-action="salvar"]') as HTMLButtonElement).click();
+    expect(getBatteryMinutes()).toBe(22);
+    expect(onSaved).toHaveBeenLastCalledWith('pk.um', false);
+    // apagar a chave do Google conta como mudança
+    g.value = '';
+    (el.querySelector('[data-action="salvar"]') as HTMLButtonElement).click();
+    expect(getGoogleKey()).toBeNull();
+    expect(onSaved).toHaveBeenLastCalledWith('pk.um', true);
+  });
+  it('qualquer campo inválido: mostra o erro e não salva nada', () => {
+    const { el, input, onSaved } = setup();
+    const g = el.querySelector('[data-field="googleKey"]') as HTMLInputElement;
+    const b = el.querySelector('[data-field="batteryMinutes"]') as HTMLInputElement;
+    const save = el.querySelector('[data-action="salvar"]') as HTMLButtonElement;
+    input.value = 'pk.ok';
+    g.value = 'AIza-curta';
+    save.click();
+    expect(el.textContent).toContain(t.erroGoogleFormato);
+    expect(getToken()).toBeNull();
+    g.value = '';
+    b.value = '45';
+    save.click();
+    expect(el.textContent).toContain(t.erroBateria);
+    expect(getToken()).toBeNull();
+    expect(onSaved).not.toHaveBeenCalled();
+  });
+  it('sem token: salva a bateria e não abre o mapa', () => {
+    const { el, onSaved } = setup();
+    (el.querySelector('[data-field="batteryMinutes"]') as HTMLInputElement).value = '12';
+    (el.querySelector('[data-action="salvar"]') as HTMLButtonElement).click();
+    expect(getBatteryMinutes()).toBe(12);
+    expect(getToken()).toBeNull();
+    expect(onSaved).not.toHaveBeenCalled();
+  });
+  it('passo a passo da chave do Google usa o endereço deste app', () => {
+    const { el } = setup();
+    expect(el.textContent).toContain(`${location.origin}/*`);
+    expect(el.textContent).toContain('Map Tiles API');
   });
   it('mostra o passo a passo e permite mensagem externa', () => {
     const { el, api } = setup();
@@ -89,8 +145,8 @@ describe('tempo útil por bateria (Configurações)', () => {
     const el = document.createElement('div');
     renderSettings(el, { onSaved: vi.fn() });
     const input = el.querySelector('[data-field="batteryMinutes"]') as HTMLInputElement;
-    const btn = el.querySelector('[data-action="salvar-bateria"]') as HTMLButtonElement;
-    const msg = el.querySelector('.msg-bateria') as HTMLElement;
+    const btn = el.querySelector('[data-action="salvar"]') as HTMLButtonElement;
+    const msg = el.querySelector('.msg') as HTMLElement;
     expect(el.textContent).toContain(t.rotuloBateria);
     expect(t.rotuloBateria).toBe('Tempo útil por bateria (min)');
     expect(input.value).toBe('20');
@@ -105,7 +161,7 @@ describe('tempo útil por bateria (Configurações)', () => {
     input.value = '18,5';
     btn.click();
     expect(getBatteryMinutes()).toBe(18.5);
-    expect(msg.textContent).toBe(t.bateriaSalva);
+    expect(msg.textContent).toBe(t.configSalva);
     expect(msg.classList.contains('error')).toBe(false);
   });
 });
@@ -125,10 +181,11 @@ describe('armazenamento cheio/bloqueado', () => {
       (el.querySelector('button') as HTMLButtonElement).click();
       expect(el.textContent).toContain(t.erroSalvarConfig);
       expect(onSaved).not.toHaveBeenCalled();
+      (el.querySelector('input') as HTMLInputElement).value = '';
       const b = el.querySelector('[data-field="batteryMinutes"]') as HTMLInputElement;
       b.value = '15';
-      (el.querySelector('[data-action="salvar-bateria"]') as HTMLButtonElement).click();
-      expect(el.querySelector('.msg-bateria')!.textContent).toBe(t.erroSalvarConfig);
+      (el.querySelector('[data-action="salvar"]') as HTMLButtonElement).click();
+      expect(el.querySelector('.msg')!.textContent).toBe(t.erroSalvarConfig);
     } finally {
       spy.mockRestore();
     }
