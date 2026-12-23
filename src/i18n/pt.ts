@@ -117,7 +117,6 @@ export const t = {
   parteXdeN: (x: number, n: number, min: string): string => `Parte ${x} de ${n}: ${min} min`,
   avisoParteExcedeBateria: (n: number, min: number): string =>
     `A parte ${n} leva ${new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(min)} min e passa do tempo de uma bateria. Reduza a área ou aumente a velocidade.`,
-  avisoIntervaloFotos: (s: string): string => `Fotos a cada ${s} s — a câmera pode não acompanhar; reduza a velocidade`,
   avisoDecolagemLonge: (dist: string): string =>
     `A decolagem está a ${dist} do início da rota. Confira se o marcador "Decolagem" está onde o drone vai decolar.`,
   botaoNovaMissao: 'Nova missão',

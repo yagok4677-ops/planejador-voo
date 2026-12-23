@@ -1,7 +1,7 @@
 import { MINI5PRO } from '../drone/mini5pro';
 import { t } from '../i18n/pt';
 import { warningText, type PreviewWarning } from '../map/previewMath';
-import { maxSpeedForPhotosMs } from '../mission/photoInterval';
+import { photoSpeedLimitText } from '../mission/photoInterval';
 
 /**
  * Regras de bloqueio da exportação (puras). Três listas:
@@ -80,10 +80,8 @@ export function evaluateGate(
 
   // fotos por intervalo no DJI Fly: acima de distância ÷ intervalo a sobreposição frontal não é mantida
   const photosM = input.photoIntervalM;
-  if (photosM !== null && Number.isFinite(input.speedMs)) {
-    const max = maxSpeedForPhotosMs(photosM, input.cameraIntervalS);
-    if (!(input.speedMs <= max + 1e-9)) blocks.push(t.bloqueioIntervaloFotos(input.cameraIntervalS, fmt1(Math.floor(max * 10 + 1e-9) / 10)));
-  }
+  const photoLimit = photoSpeedLimitText(photosM, input.cameraIntervalS, input.speedMs);
+  if (photoLimit) blocks.push(photoLimit);
 
   let unknownTerrain = false;
   for (const w of input.warnings) {

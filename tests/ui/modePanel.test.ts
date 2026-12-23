@@ -60,4 +60,35 @@ describe('painel de modo', () => {
     btn('waypoints').click();
     expect(store.get().takeoff).toBeNull();
   });
+
+  it('entrar em Área/Grade dupla com velocidade acima do limite das fotos → velocidade padrão (4,0) e fotos a cada 2 s', () => {
+    const el = document.createElement('div');
+    const base = newMission('orbita');
+    const store = createMissionStore({ ...base, params: { ...base.params, altitudeM: 48, frontOverlapPct: 83, speedMs: 8 } });
+    renderModePanel(el, store);
+    (el.querySelector('button[data-mode="area"]') as HTMLButtonElement).click();
+    expect(store.get().params.speedMs).toBe(4);
+    expect(store.get().params.photoIntervalS).toBe(2);
+  });
+  it('dentro do limite a velocidade não muda; intervalo escolhido é mantido; sair da área não mexe', () => {
+    const el = document.createElement('div');
+    const base = newMission('orbita');
+    const store = createMissionStore({ ...base, params: { ...base.params, altitudeM: 48, frontOverlapPct: 83, speedMs: 3, photoIntervalS: undefined } });
+    renderModePanel(el, store);
+    const btn = (m: string) => el.querySelector(`button[data-mode="${m}"]`) as HTMLButtonElement;
+    btn('gradeDupla').click();
+    expect(store.get().params.speedMs).toBe(3);
+    expect(store.get().params.photoIntervalS).toBe(2);
+    store.update((m) => ({ ...m, params: { ...m.params, photoIntervalS: 5, speedMs: 1.5 } }));
+    btn('waypoints').click();
+    btn('area').click(); // 1,5 ≤ 8,16 / 5
+    expect(store.get().params.speedMs).toBe(1.5);
+    expect(store.get().params.photoIntervalS).toBe(5);
+    store.update((m) => ({ ...m, params: { ...m.params, speedMs: 9 } }));
+    btn('orbita').click();
+    expect(store.get().params.speedMs).toBe(9);
+    btn('gradeDupla').click(); // 9 > 8,16 / 5 = 1,632 → o padrão (4,0) ainda passaria do limite: usa 1,6
+    expect(store.get().params.speedMs).toBe(1.6);
+    expect(store.get().params.photoIntervalS).toBe(5);
+  });
 });

@@ -1,4 +1,5 @@
 import { defaultParams } from '../mission/area';
+import { paramsForPhotoMode } from '../mission/photoInterval';
 import { t } from '../i18n/pt';
 import type { MissionMode } from '../mission/types';
 import type { MissionStore } from './state';
@@ -12,7 +13,8 @@ const MODES: { mode: MissionMode; label: string }[] = [
 
 /**
  * Quatro botões grandes. Trocar de modo mantém a geometria (área, órbita, pontos, decolagem)
- * e os outros parâmetros; só a inclinação da câmera vem do padrão do novo modo.
+ * e os outros parâmetros; a inclinação da câmera vem do padrão do novo modo. Ao entrar em Área/Grade dupla com
+ * velocidade acima do limite das fotos, a velocidade volta à padrão (paramsForPhotoMode).
  */
 export function renderModePanel(el: HTMLElement, store: MissionStore): void {
   el.textContent = '';
@@ -24,7 +26,9 @@ export function renderModePanel(el: HTMLElement, store: MissionStore): void {
     b.textContent = label;
     b.addEventListener('click', () =>
       store.update((m) =>
-        m.mode === mode ? m : { ...m, mode, params: { ...m.params, gimbalPitchDeg: defaultParams(mode).gimbalPitchDeg } },
+        m.mode === mode
+          ? m
+          : { ...m, mode, params: paramsForPhotoMode(mode, { ...m.params, gimbalPitchDeg: defaultParams(mode).gimbalPitchDeg }) },
       ),
     );
     el.append(b);

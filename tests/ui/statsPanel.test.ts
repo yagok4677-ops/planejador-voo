@@ -143,19 +143,15 @@ describe('painel de números', () => {
     const { stat } = setup(area(100));
     expect(stat('terreno')).toBe(t.terrenoNaoConferida);
   });
-  it('fotos rápidas demais (área): aviso, sem bloquear; velocidade menor some com o aviso; waypoints não avisa', () => {
+  it('velocidade acima do limite das fotos (área): mesmo texto do bloqueio da exportação; no limite some; waypoints não avisa', () => {
     const a0 = area(100);
-    const m = { ...a0, params: { ...a0.params, speedMs: 5 } }; // 48 m, 83% → ~8,2 m entre fotos; a 5 m/s ≈ 1,6 s (intervalo escolhido: 2 s)
-    const v = deriveView(m);
-    if (!v.ok || v.photoIntervalS === null) throw new Error('esperava intervalo');
-    expect(v.photoIntervalS).toBeLessThan(2);
+    const m = { ...a0, params: { ...a0.params, speedMs: 5 } }; // 48 m, 83% → 8,16 m entre fotos; fotos a cada 2 s → máx. 4,08 m/s
     const { el, stat, store } = setup(m);
     const w = el.querySelector('.aviso-fotos') as HTMLElement;
-    const nf1 = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
-    expect(w.textContent).toBe(t.avisoIntervaloFotos(nf1.format(Math.floor(v.photoIntervalS * 10) / 10)));
-    expect(t.avisoIntervaloFotos('1,6')).toBe('Fotos a cada 1,6 s — a câmera pode não acompanhar; reduza a velocidade');
+    expect(w.textContent).toBe(t.bloqueioIntervaloFotos(2, '4,0'));
+    expect(w.textContent).toBe('Com fotos a cada 2 s, a velocidade máxima é 4,0 m/s para manter a sobreposição — reduza a velocidade.');
     expect(stat('fotos')).not.toBeNull(); // números continuam aparecendo
-    store.update((x) => ({ ...x, params: { ...x.params, speedMs: 4 } })); // ≈ 2,04 s
+    store.update((x) => ({ ...x, params: { ...x.params, speedMs: 4 } }));
     expect(el.querySelector('.aviso-fotos')).toBeNull();
     const wp = setup(syncAutoTakeoff({
       ...newMission('waypoints'),
@@ -170,8 +166,8 @@ describe('painel de números', () => {
 
   it('aviso de fotos usa o intervalo escolhido (5 s) e não o mínimo de 2 s', () => {
     const m = area(100);
-    const { el } = setup({ ...m, params: { ...m.params, speedMs: 2, photoIntervalS: 5 } }); // 8,16 m / 2 m/s = 4,08 s < 5 s
-    expect(el.querySelector('.aviso-fotos')).not.toBeNull();
+    const { el } = setup({ ...m, params: { ...m.params, speedMs: 2, photoIntervalS: 5 } }); // 8,16 m / 5 s = 1,632 m/s < 2
+    expect(el.querySelector('.aviso-fotos')!.textContent).toBe(t.bloqueioIntervaloFotos(5, '1,6'));
     const ok = setup({ ...m, params: { ...m.params, speedMs: 1.6, photoIntervalS: 5 } });
     expect(ok.el.querySelector('.aviso-fotos')).toBeNull();
   });
