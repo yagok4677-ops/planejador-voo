@@ -8,6 +8,8 @@ import { renderPlannerSheet } from './ui/plannerSheet';
 import { renderInstallHint } from './ui/installHint';
 import { renderOfflineBanner, watchConnectivity } from './ui/offline';
 import { renderPreviewControls, type PreviewBackend } from './ui/previewControls';
+import { renderExportPanel } from './ui/exportPanel';
+import type { Map as MapboxMap } from 'mapbox-gl';
 import { createGroundCheck } from './ui/groundCheck';
 import { getToken } from './ui/settings';
 import { createShell } from './ui/shell';
@@ -24,6 +26,7 @@ async function start(app: HTMLElement): Promise<void> {
   }
   const store = createMissionStore(initial);
   let previewBackend: PreviewBackend | null = null;
+  let mapInstance: MapboxMap | null = null;
 
   const shell = createShell(app, {
     getToken,
@@ -37,6 +40,7 @@ async function start(app: HTMLElement): Promise<void> {
       const map = createMap(el, token, missionAnchor(store.get()));
       attachDraw(map, store);
       previewBackend = createPreviewBackend(map);
+      mapInstance = map;
       return map;
     },
   });
@@ -50,6 +54,21 @@ async function start(app: HTMLElement): Promise<void> {
   const offline = renderOfflineBanner(shell.panel('mapa'));
   watchConnectivity((online) => offline.set(online));
   renderInstallHint(shell.panel('mapa'));
+  // Exportar: a leitura do relevo precisa do mapa visível — troca para a aba Mapa durante a leitura e volta
+  renderExportPanel(shell.panel('exportar'), store, {
+    probeTerrain: async (points) => {
+      const map = mapInstance;
+      if (!map) return null;
+      const { probeTerrain } = await import('./map/terrainProbe');
+      shell.select('mapa');
+      try {
+        map.resize();
+        return await probeTerrain(map, points);
+      } finally {
+        shell.select('exportar');
+      }
+    },
+  });
   const missions = renderMissionsPanel(shell.panel('missoes'), store, { onOpen: () => shell.select('mapa') });
   void missions.refresh();
 
