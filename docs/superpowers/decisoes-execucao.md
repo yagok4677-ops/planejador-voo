@@ -1,4 +1,4 @@
-# Decisões tomadas durante a construção (etapas 1–11)
+# Decisões tomadas durante a construção (etapas 1–12)
 
 Cada linha: o que foi decidido — por quê — o que custa se estiver errado.
 
@@ -25,6 +25,12 @@ Cada linha: o que foi decidido — por quê — o que custa se estiver errado.
 - default speed stays 5 m/s with photo-interval warning visible (2 s interval unconfirmed) — revisit after EXIF/field — low.
 - park residual minors from final re-review into Task 12 carry: groundCheck.clear() on r.error/!be/!v.ok rebuild paths (stale "OK"); Comprimento = sum of parts or label "Comprimento da rota"; pass climbMs from getLimits to pathDurationSec; try/catch on settings localStorage.setItem; NaN segment parity — export gate does not rely on the Números "OK" line, so stale OK cannot release an export — low.
 - keep this plan's workspace (not deleted) because Tasks 12–13 are pending and the ledger carries their constraints — none.
+- user has no real DJI Fly KMZ (2026-12-22). Build Task 12 from DJI's public WPML spec + public Mini 4 Pro DJI Fly samples; export shows a permanent "Formato não conferido com o seu drone" banner and a mandatory checklist item until a real sample is compared; droneEnumValue for Mini 5 Pro unknown — must be isolated in one constant — high (DJI Fly may reject or misread the file).
+- photo interval stays 2 s pending reviewer + field check (FlyPath says 5 s for Mini 5 Pro) — if 5 s is real, area missions need ~1.6 m/s — medium.
+- photos in área/gradeDupla stay timed-interval in DJI Fly (no per-point takePhoto — waypoint count); add param "Intervalo de fotos no DJI Fly" options 2/3/5 s (default 2 s, note "2 s só em 12 MP; em 50 MP use 5 s — A CONFIRMAR"); gate always blocks when speed > photoIntervalM / interval, message names the max speed; default área/gradeDupla speed = min(5, spacing/2) — wrong interval options cost re-test — medium.
+- fix also minors 3 (document zoom check), 4 (guide + A CONFIRMAR on template height), 6 (literal XML fixture), 7 (takeoff-point item always), 8 (signal-lost RTH + RTH Preset items), 9 (generic error), 10 (note transit speed deviation; cap globalTransitionalSpeed at 5 m/s like FlyPath since that's the proven value) — cheap, safety — none.
+- return-leg model (mission speed, last altitude) vs DJI goHome (RTH speed/altitude) stays a documented difference for field test — battery margin may differ — medium.
+- park mode-switch edge (limit < 0.5 m/s → speed set below field min / 0 at 5 m, 95 %, 5 s) — fails closed via buildMission erroVelocidade and gate block; unrealistic params — low.
 
 ## Pendências pequenas adiadas
 - Task 9: minor (deferred): <3 vertices only escapable by redraw button; stats role=alert re-announces; takeoff marker 32px <44px; import same id overwrites; device check pending; plannerSheet test no RED.
