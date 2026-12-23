@@ -150,7 +150,7 @@ describe('tela de voo estilo Map Pilot', () => {
   it('acima de 120 m conta como aviso', () => {
     const { el, store } = setup(area(600));
     store.update((m) => ({ ...m, params: { ...m.params, altitudeM: 150 } }));
-    expect(el.querySelector('[data-action="avisos"]')!.textContent).toBe(`⚠ ${t.barraAvisos(1)}`);
+    expect(el.querySelector('[data-action="avisos"]')!.textContent).toBe(t.barraAvisos(1));
   });
 
   it('Salvar grava a missão aberta e confirma', async () => {

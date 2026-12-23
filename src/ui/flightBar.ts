@@ -36,8 +36,20 @@ type Key = 'tipo' | 'altura' | 'camera' | 'rotacao' | 'sobreposicao' | 'velocida
 const AREA: MissionMode[] = ['area', 'gradeDupla'];
 const ALL: MissionMode[] = ['area', 'gradeDupla', 'orbita', 'waypoints'];
 
-const SVG = (d: string): string =>
-  `<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const SVG = (d: string, size = 18): string =>
+  `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+/** Ícones de traço das ações (mesmo desenho e espessura dos ajustes, sem emoji). */
+const UI = {
+  salvar: SVG('<path d="M5 3h11l3 3v15H5z"/><path d="M8 3v5h7V3M8 21v-7h8v7"/>', 16),
+  compartilhar: SVG('<path d="M12 15V3M8 7l4-4 4 4"/><path d="M5 12v8h14v-8"/>', 16),
+  ajustes: SVG('<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>', 16),
+  assistente: SVG('<path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9V16h7v-2.1A6 6 0 0 0 12 3z"/>', 16),
+  redesenhar: SVG('<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13 7l4 4"/>', 16),
+  alerta: SVG('<path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17v.5"/>', 14),
+  ok: SVG('<circle cx="12" cy="12" r="8"/><path d="M8.5 12l2.5 2.5 4.5-5"/>', 14),
+  menos: SVG('<path d="M6 12h12"/>', 18),
+  mais: SVG('<path d="M12 6v12M6 12h12"/>', 18),
+};
 const ICONS: Record<Key, string> = {
   tipo: SVG('<path d="M5 20V5l4 3 4-3v15M13 5l4 3 2-1.5V20"/>'),
   altura: SVG('<path d="M12 3v18M8 7l4-4 4 4M8 17l4 4 4-4"/>'),
@@ -173,11 +185,16 @@ export function snap(v: number, s: Pick<Slider, 'min' | 'max' | 'step'>): number
   return Number(Math.min(s.max, Math.max(s.min, r)).toFixed(decimals));
 }
 
-function btn(text: string, onClick: () => void, cls = ''): HTMLButtonElement {
+function btn(text: string, onClick: () => void, cls = '', icon = ''): HTMLButtonElement {
   const b = document.createElement('button');
   b.type = 'button';
   if (cls) b.className = cls;
-  b.textContent = text;
+  if (icon) {
+    b.innerHTML = icon;
+    const span = document.createElement('span');
+    span.textContent = text;
+    b.append(span);
+  } else b.textContent = text;
   b.addEventListener('click', onClick);
   return b;
 }
@@ -237,7 +254,13 @@ export function renderFlightBar(container: HTMLElement, store: MissionStore, dep
     const warn = document.createElement('p');
     warn.className = 'ajuste-aviso';
     warn.setAttribute('role', 'alert');
-    editor.append(phrase);
+    // leitura grande do valor, como num instrumento
+    const leitura = document.createElement('p');
+    leitura.className = 'ajuste-leitura';
+    editor.append(leitura, phrase);
+    editorRefresh.push(() => {
+      leitura.textContent = d.value(store.get());
+    });
 
     if (d.key === 'tipo') {
       const grid = document.createElement('div');
@@ -292,9 +315,11 @@ export function renderFlightBar(container: HTMLElement, store: MissionStore, dep
         if (next > s.max || next < s.min) s.set(store, Number(next.toFixed(6)));
         else s.set(store, snap(next, s));
       };
-      const minus = btn('−', () => nudge(-1), 'ajuste-menos');
+      const minus = btn('', () => nudge(-1), 'ajuste-menos');
+      minus.innerHTML = UI.menos;
       minus.setAttribute('aria-label', t.ajMenos);
-      const plus = btn('+', () => nudge(1), 'ajuste-mais');
+      const plus = btn('', () => nudge(1), 'ajuste-mais');
+      plus.innerHTML = UI.mais;
       plus.setAttribute('aria-label', t.ajMais);
       range.addEventListener('input', () => s.set(store, snap(Number(range.value), s)));
       row.append(minus, range, plus);
@@ -326,12 +351,12 @@ export function renderFlightBar(container: HTMLElement, store: MissionStore, dep
   // ——— lados ———
   const left = document.createElement('div');
   left.className = 'lado lado-esquerdo';
-  const assist = btn(`✨ ${t.barraAssistente}`, () => deps.openMore?.('parametros'), 'lado-botao');
+  const assist = btn(t.barraAssistente, () => deps.openMore?.('parametros'), 'lado-botao', UI.assistente);
   assist.dataset.action = 'assistente';
   const ask = deps.confirm ?? ((text: string) => window.confirm(text));
-  const redraw = btn(`✏️ ${t.barraRedesenhar}`, () => {
+  const redraw = btn(t.barraRedesenhar, () => {
     if (ask(t.barraConfirmaRedesenhar)) store.update((mi) => ({ ...mi, polygon: null }));
-  }, 'lado-botao');
+  }, 'lado-botao', UI.redesenhar);
   redraw.dataset.action = 'redesenhar-barra';
   left.append(assist, redraw);
 
@@ -363,14 +388,14 @@ export function renderFlightBar(container: HTMLElement, store: MissionStore, dep
     if (msgTimer) clearTimeout(msgTimer);
     msgTimer = setTimeout(() => (msg.textContent = ''), 4000);
   };
-  const save = btn(`💾 ${t.barraSalvar}`, () => {
+  const save = btn(t.barraSalvar, () => {
     const fn = deps.save;
     if (!fn) return;
     fn(store.get()).then(
       () => flash(t.barraSalvo),
       () => flash(t.barraErroSalvar, true),
     );
-  }, 'resumo-botao');
+  }, 'resumo-botao', UI.salvar);
   save.dataset.action = 'salvar-missao';
 
   const menu = document.createElement('div');
@@ -407,7 +432,7 @@ export function renderFlightBar(container: HTMLElement, store: MissionStore, dep
     // menu aberto: a faixa de baixo fica por cima de tudo (Prévia 3D, botões dos lados)
     bottom.classList.toggle('menu-aberto', open);
   };
-  const share = btn(`↗ ${t.barraCompartilhar}`, () => setMenu(Boolean(menu.hidden)), 'resumo-botao');
+  const share = btn(t.barraCompartilhar, () => setMenu(Boolean(menu.hidden)), 'resumo-botao principal', UI.compartilhar);
   // tocar fora do menu fecha
   document.addEventListener('pointerdown', (e) => {
     if (!menu.hidden && !actions.contains(e.target as Node)) setMenu(false);
@@ -415,7 +440,7 @@ export function renderFlightBar(container: HTMLElement, store: MissionStore, dep
   share.dataset.action = 'compartilhar';
   share.setAttribute('aria-haspopup', 'menu');
   share.setAttribute('aria-expanded', 'false');
-  const more = btn(`⚙ ${t.barraMais}`, () => deps.openMore?.('parametros'), 'resumo-botao');
+  const more = btn(t.barraMais, () => deps.openMore?.('parametros'), 'resumo-botao', UI.ajustes);
   more.dataset.action = 'mais';
   actions.append(save, share, more, menu);
   bottom.append(info, avisos, msg, actions);
@@ -487,7 +512,10 @@ export function renderFlightBar(container: HTMLElement, store: MissionStore, dep
     avisos.hidden = false;
     // "sem avisos" só depois de conferir a altura sobre o chão (Prévia 3D)
     const pendente = n === 0 && ground.kind !== 'ok';
-    avisos.textContent = n > 0 ? `⚠ ${t.barraAvisos(n)}` : pendente ? `⚠ ${t.barraTerrenoPendente}` : `✓ ${t.barraSemAvisos}`;
+    avisos.innerHTML = n > 0 || pendente ? UI.alerta : UI.ok;
+    const avText = document.createElement('span');
+    avText.textContent = n > 0 ? t.barraAvisos(n) : pendente ? t.barraTerrenoPendente : t.barraSemAvisos;
+    avisos.append(avText);
     avisos.classList.toggle('perigo', n > 0);
     avisos.classList.toggle('pendente', pendente);
   }

@@ -340,7 +340,7 @@ export const t = {
   ajFrasePontos: (n: string): string => `${n} pontos em volta do centro`,
   ajSemCentro: 'Toque no mapa para marcar o centro primeiro.',
   barraSalvar: 'Salvar',
-  barraSalvo: 'Missão salva ✓',
+  barraSalvo: 'Missão salva',
   barraErroSalvar: 'Não consegui salvar. Tente de novo.',
   barraCompartilhar: 'Compartilhar',
   barraCompartilharKmz: 'Arquivo do drone (KMZ)',
