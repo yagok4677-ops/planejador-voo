@@ -352,6 +352,8 @@ export const t = {
   barraRedesenhar: 'Redesenhar',
   barraAvisos: (n: number): string => `${n} ${n === 1 ? 'aviso' : 'avisos'}`,
   barraSemAvisos: 'Sem avisos',
+  barraTerrenoPendente: 'Altura sobre o chão não conferida (abra a Prévia 3D)',
+  barraConfirmaRedesenhar: 'Apagar a área desenhada e desenhar de novo?',
   barraFotosN: (n: string): string => `${n} fotos`,
   barraBateriasN: (n: string): string => `${n} bat.`,
   botaoCompartilharKmz: 'Compartilhar arquivo',

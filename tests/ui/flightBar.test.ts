@@ -106,6 +106,26 @@ describe('tela de voo estilo Map Pilot', () => {
     expect(editor().hidden).toBe(true);
   });
 
+  it('valor fora da régua: − e + só andam na direção do botão, sem pular', () => {
+    const { aj, editor, store } = setup();
+    store.update((m) => ({ ...m, params: { ...m.params, sideOverlapPct: 30 } }));
+    aj('sobreposicao').click();
+    const minus = editor().querySelectorAll<HTMLButtonElement>('.ajuste-menos')[1];
+    const plus = editor().querySelectorAll<HTMLButtonElement>('.ajuste-mais')[1];
+    minus.click();
+    expect(store.get().params.sideOverlapPct).toBe(30); // já abaixo do mínimo: − não faz nada
+    plus.click();
+    expect(store.get().params.sideOverlapPct).toBe(31); // + sobe 1, não pula para 50
+  });
+
+  it('rota inválida com a geometria pronta: mostra o erro em vermelho', () => {
+    const { el, store } = setup(area());
+    store.update((m) => ({ ...m, params: { ...m.params, speedMs: 12 } }));
+    const err = el.querySelector('.resumo-erro');
+    expect(err).not.toBeNull();
+    expect(err!.getAttribute('role')).toBe('alert');
+  });
+
   it('intervalo de fotos 2/3/5 s', () => {
     const { aj, editor, store } = setup();
     aj('fotos').click();
@@ -120,15 +140,17 @@ describe('tela de voo estilo Map Pilot', () => {
     store.update((m) => syncAutoTakeoff({ ...m, polygon: quadradoDeLado(100, c) }));
     expect(el.querySelector('[data-resumo="tempo"]')!.textContent).toContain('min');
     expect(el.querySelector('[data-resumo="fotos"]')!.textContent).toContain('fotos');
-    expect(el.querySelector('[data-action="avisos"]')!.textContent).toContain('aviso'); // altura sobre o chão não conferida
+    // altura sobre o chão ainda não conferida: nunca "sem avisos"
+    const av = el.querySelector('[data-action="avisos"]') as HTMLElement;
+    expect(av.textContent).toContain(t.barraTerrenoPendente);
+    expect(av.textContent).not.toContain(t.barraSemAvisos);
+    expect(av.classList.contains('pendente')).toBe(true);
   });
 
   it('acima de 120 m conta como aviso', () => {
     const { el, store } = setup(area(600));
-    const before = el.querySelector('[data-action="avisos"]')!.textContent!;
     store.update((m) => ({ ...m, params: { ...m.params, altitudeM: 150 } }));
-    const after = el.querySelector('[data-action="avisos"]')!.textContent!;
-    expect(parseInt(after.replace(/\D+/g, ''), 10)).toBe(parseInt(before.replace(/\D+/g, '') || '0', 10) + 1);
+    expect(el.querySelector('[data-action="avisos"]')!.textContent).toBe(`⚠ ${t.barraAvisos(1)}`);
   });
 
   it('Salvar grava a missão aberta e confirma', async () => {
@@ -164,12 +186,18 @@ describe('tela de voo estilo Map Pilot', () => {
 
   it('Ajustes, Assistente e Avisos abrem o painel completo; Redesenhar apaga a área', () => {
     const openMore = vi.fn();
-    const { el, store } = setup(area(), { openMore });
+    const confirm = vi.fn(() => false);
+    const { el, store } = setup(area(), { openMore, confirm });
     (el.querySelector('[data-action="mais"]') as HTMLButtonElement).click();
     (el.querySelector('[data-action="assistente"]') as HTMLButtonElement).click();
     (el.querySelector('[data-action="avisos"]') as HTMLButtonElement).click();
     expect(openMore.mock.calls.map((x) => x[0])).toEqual(['parametros', 'parametros', 'numeros']);
-    (el.querySelector('[data-action="redesenhar-barra"]') as HTMLButtonElement).click();
+    const redraw = el.querySelector('[data-action="redesenhar-barra"]') as HTMLButtonElement;
+    redraw.click();
+    expect(confirm).toHaveBeenCalledWith(t.barraConfirmaRedesenhar);
+    expect(store.get().polygon).not.toBeNull(); // cancelou: nada apagado
+    confirm.mockReturnValue(true);
+    redraw.click();
     expect(store.get().polygon).toBeNull();
     expect((el.querySelector('[data-action="redesenhar-barra"]') as HTMLElement).hidden).toBe(true);
   });

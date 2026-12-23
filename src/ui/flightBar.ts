@@ -28,6 +28,7 @@ export interface FlightBarDeps {
   mountPreview?: (el: HTMLElement) => void;
   groundCheck?: GroundCheck;
   getLimits?: () => FlightLimits;
+  confirm?: (text: string) => boolean;
 }
 
 type Key = 'tipo' | 'altura' | 'camera' | 'rotacao' | 'sobreposicao' | 'velocidade' | 'fotos' | 'margem' | 'raio' | 'pontos';
@@ -285,7 +286,11 @@ export function renderFlightBar(container: HTMLElement, store: MissionStore, dep
       const nudge = (dir: number): void => {
         const cur = s.get(store.get());
         if (cur === null) return;
-        s.set(store, snap(cur + dir * s.step, s));
+        if ((dir > 0 && cur >= s.max) || (dir < 0 && cur <= s.min)) return; // nunca anda ao contrário do botão
+        const next = cur + dir * s.step;
+        // valor fora da régua (vindo dos campos completos): só se aproxima dela, sem pular
+        if (next > s.max || next < s.min) s.set(store, Number(next.toFixed(6)));
+        else s.set(store, snap(next, s));
       };
       const minus = btn('−', () => nudge(-1), 'ajuste-menos');
       minus.setAttribute('aria-label', t.ajMenos);
@@ -323,7 +328,10 @@ export function renderFlightBar(container: HTMLElement, store: MissionStore, dep
   left.className = 'lado lado-esquerdo';
   const assist = btn(`✨ ${t.barraAssistente}`, () => deps.openMore?.('parametros'), 'lado-botao');
   assist.dataset.action = 'assistente';
-  const redraw = btn(`✏️ ${t.barraRedesenhar}`, () => store.update((mi) => ({ ...mi, polygon: null })), 'lado-botao');
+  const ask = deps.confirm ?? ((text: string) => window.confirm(text));
+  const redraw = btn(`✏️ ${t.barraRedesenhar}`, () => {
+    if (ask(t.barraConfirmaRedesenhar)) store.update((mi) => ({ ...mi, polygon: null }));
+  }, 'lado-botao');
   redraw.dataset.action = 'redesenhar-barra';
   left.append(assist, redraw);
 
@@ -431,8 +439,18 @@ export function renderFlightBar(container: HTMLElement, store: MissionStore, dep
     const v = deriveView(mi, getLimits());
     if (!v.ok) {
       const p = document.createElement('span');
-      p.className = 'resumo-dica';
-      p.textContent = AREA.includes(mi.mode) && !mi.polygon ? t.dicaArea : mi.mode === 'orbita' && !mi.orbit ? t.dicaOrbitaSemCentro : mi.mode === 'waypoints' ? t.dicaWaypoints : v.error;
+      const hint =
+        AREA.includes(mi.mode) && !mi.polygon
+          ? t.dicaArea
+          : mi.mode === 'orbita' && !mi.orbit
+            ? t.dicaOrbitaSemCentro
+            : mi.mode === 'waypoints' && mi.waypoints.length < 2
+              ? t.dicaWaypoints
+              : null;
+      // falta desenhar: dica; geometria pronta mas rota inválida: o erro em vermelho
+      p.className = hint ? 'resumo-dica' : 'resumo-erro';
+      if (!hint) p.setAttribute('role', 'alert');
+      p.textContent = hint ?? v.error;
       info.append(p);
       avisos.hidden = true;
       return;
@@ -461,8 +479,11 @@ export function renderFlightBar(container: HTMLElement, store: MissionStore, dep
       (ground.kind === 'avisos' ? 1 : 0) +
       (highest > MINI5PRO.maxAltitudeM ? 1 : 0);
     avisos.hidden = false;
-    avisos.textContent = n > 0 ? `⚠ ${t.barraAvisos(n)}` : `✓ ${t.barraSemAvisos}`;
+    // "sem avisos" só depois de conferir a altura sobre o chão (Prévia 3D)
+    const pendente = n === 0 && ground.kind !== 'ok';
+    avisos.textContent = n > 0 ? `⚠ ${t.barraAvisos(n)}` : pendente ? `⚠ ${t.barraTerrenoPendente}` : `✓ ${t.barraSemAvisos}`;
     avisos.classList.toggle('perigo', n > 0);
+    avisos.classList.toggle('pendente', pendente);
   }
   refresh();
   store.onMissionChange(refresh);
