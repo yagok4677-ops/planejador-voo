@@ -86,6 +86,8 @@ export function createShell(root: HTMLElement, deps: ShellDeps): Shell {
 
   let map: MapLike | null = null;
   let mapRequested = false;
+  /** O mapa está sendo criado (não criar outro em cima). */
+  let loading = false;
   /** O aviso de token recusado aparece uma vez só (até salvar outro token). */
   let tokenErrorShown = false;
   let current: TabName = 'config';
@@ -101,9 +103,11 @@ export function createShell(root: HTMLElement, deps: ShellDeps): Shell {
     if (mapRequested) return;
     mapRequested = true;
     select('mapa');
+    loading = true;
     deps
       .createMap(mapEl, token)
       .then((m) => {
+        loading = false;
         map = m;
         m.on('error', (e) => {
           if (isAuthError(e) && !tokenErrorShown) {
@@ -113,7 +117,10 @@ export function createShell(root: HTMLElement, deps: ShellDeps): Shell {
         });
         if (current === 'mapa') m.resize();
       })
-      .catch(() => fail(t.erroMapaCarga));
+      .catch(() => {
+        loading = false;
+        fail(t.erroMapaCarga);
+      });
   }
 
   function fail(text: string): void {
@@ -128,7 +135,8 @@ export function createShell(root: HTMLElement, deps: ShellDeps): Shell {
       tokenErrorShown = false;
       if (map) {
         if (changed || retry) reload();
-      } else {
+      } else if (!loading) {
+        // sem mapa e sem carga em andamento (nunca abriu ou falhou): tenta abrir
         mapRequested = false;
         startMap(token);
       }

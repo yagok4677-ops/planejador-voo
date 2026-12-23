@@ -89,13 +89,16 @@ describe('foto de satélite do Google no mapa', () => {
 
   it('mostra o nome Google e os créditos da área visível', async () => {
     const f = fakeMap();
-    attachGoogleImagery(f.map, KEY, { fetchFn: okFetch(), onError: vi.fn() });
+    const fetchFn = okFetch();
+    attachGoogleImagery(f.map, KEY, { fetchFn, onError: vi.fn() });
     await flush();
     await flush();
     const credit = f.container.querySelector('.google-credito') as HTMLElement;
     expect(credit.hidden).toBe(false);
     expect(credit.textContent).toContain('Google');
     expect(credit.textContent).toContain('Imagens ©2026 Maxar');
+    const view = new URL(String(fetchFn.mock.calls.find(([u]) => String(u).includes('/tile/v1/viewport'))![0]));
+    expect(view.searchParams.get('zoom')).toBe('17');
   });
 
   it('botão troca para Mapbox (esconde a camada e os créditos) e volta; a escolha fica guardada', async () => {
@@ -141,7 +144,7 @@ describe('foto de satélite do Google no mapa', () => {
     expect(getSatelliteSource()).toBe('google');
   });
 
-  it('ladrilho recusado (403/429): renova a sessão uma vez; se falhar de novo, volta ao Mapbox', async () => {
+  it('ladrilho recusado (403): renova a sessão uma vez; recusas seguidas depois disso voltam ao Mapbox', async () => {
     const f = fakeMap();
     const onError = vi.fn();
     const fetchFn = okFetch();
@@ -150,14 +153,53 @@ describe('foto de satélite do Google no mapa', () => {
     const sessions = () => fetchFn.mock.calls.filter(([u]) => String(u).includes('createSession')).length;
     expect(sessions()).toBe(1);
     f.emit('error', { sourceId: GOOGLE_SOURCE_ID, error: { status: 403 } });
+    // erros dos ladrilhos antigos enquanto renova não contam
+    for (let i = 0; i < 10; i++) f.emit('error', { sourceId: GOOGLE_SOURCE_ID, error: { status: 403 } });
     await flush();
     expect(sessions()).toBe(2);
     expect(onError).not.toHaveBeenCalled();
+    for (let i = 0; i < 3; i++) f.emit('error', { sourceId: GOOGLE_SOURCE_ID, error: { status: 429 } });
+    expect(onError).not.toHaveBeenCalled();
     f.emit('error', { sourceId: GOOGLE_SOURCE_ID, error: { status: 429 } });
     f.emit('error', { sourceId: GOOGLE_SOURCE_ID, error: { status: 429 } });
-    await flush();
     expect(onError).toHaveBeenCalledTimes(1);
-    expect(f.layers.find((l) => l.id === GOOGLE_LAYER_ID)?.layout?.visibility ?? 'none').toBe('none');
+    expect(f.layers.find((l) => l.id === GOOGLE_LAYER_ID)!.layout!.visibility).toBe('none');
+  });
+
+  it('sem internet no meio do uso: algumas falhas seguidas voltam ao Mapbox; ladrilho bom zera a contagem; 404 não conta', async () => {
+    const f = fakeMap();
+    const onError = vi.fn();
+    attachGoogleImagery(f.map, KEY, { fetchFn: okFetch(), onError });
+    await flush();
+    for (let i = 0; i < 20; i++) f.emit('error', { sourceId: GOOGLE_SOURCE_ID, error: { status: 404 } });
+    for (let i = 0; i < 3; i++) f.emit('error', { sourceId: GOOGLE_SOURCE_ID, error: { status: 0 } });
+    f.emit('data', { sourceId: GOOGLE_SOURCE_ID, tile: {} });
+    for (let i = 0; i < 3; i++) f.emit('error', { sourceId: GOOGLE_SOURCE_ID, error: { status: 503 } });
+    expect(onError).not.toHaveBeenCalled();
+    f.emit('error', { sourceId: GOOGLE_SOURCE_ID, error: { status: 503 } });
+    expect(onError).toHaveBeenCalledWith(t.erroGoogle);
+    expect((f.container.querySelector('.sat-aviso') as HTMLElement).hidden).toBe(false);
+  });
+
+  it('sessão perto de vencer: renova ao mexer no mapa', async () => {
+    const f = fakeMap();
+    let n = 0;
+    const fetchFn = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes('createSession')) {
+        n += 1;
+        // primeira sessão vence em 1 min (dentro da margem de renovação)
+        const exp = Math.floor(Date.now() / 1000) + (n === 1 ? 60 : 3600);
+        return json({ session: `S${n}`, expiry: String(exp) });
+      }
+      return json({ copyright: '' });
+    });
+    attachGoogleImagery(f.map, KEY, { fetchFn, onError: vi.fn() });
+    await flush();
+    f.emit('moveend');
+    await flush();
+    const src = f.sources.get(GOOGLE_SOURCE_ID) as { tiles: string[] };
+    expect(src.tiles[0]).toContain('session=S2');
   });
 
   it('erros que não são do Google são ignorados aqui', async () => {

@@ -145,7 +145,8 @@ export function renderSettings(el: HTMLElement, opts: { onSaved: (token: string,
     const gKey = gInput.value.trim();
     const minutes = parseNumberPt(bInput.value);
     // confere tudo antes: com qualquer campo inválido, nada é salvo
-    if (token !== '' && !isValidTokenFormat(token)) return api.showMessage(t.erroTokenFormato);
+    // campo do token vazio só vale se ainda não há token salvo (apagar o token não é permitido: o mapa depende dele)
+    if ((token === '' && getToken()) || (token !== '' && !isValidTokenFormat(token))) return api.showMessage(t.erroTokenFormato);
     if (gKey !== '' && !isValidGoogleKeyFormat(gKey)) return api.showMessage(t.erroGoogleFormato);
     if (minutes === null || !validBattery(minutes)) return api.showMessage(t.erroBateria);
 

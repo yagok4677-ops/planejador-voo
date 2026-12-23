@@ -138,6 +138,18 @@ describe('shell', () => {
     expect(reload).toHaveBeenCalledTimes(1);
   });
 
+  it('salvar enquanto o mapa ainda carrega não cria um segundo mapa', async () => {
+    let resolve!: (m: unknown) => void;
+    const createMap = vi.fn(() => new Promise((r) => { resolve = r; }));
+    createShell(root, { getToken: () => 'pk.x', createMap: createMap as never });
+    (panel(root, 'config').querySelector('input') as HTMLInputElement).value = 'pk.y';
+    (panel(root, 'config').querySelector('[data-action="salvar"]') as HTMLButtonElement).click();
+    expect(localStorage.getItem('mapboxToken')).toBe('pk.y');
+    expect(createMap).toHaveBeenCalledTimes(1);
+    resolve(fakeMap().map);
+    await flush();
+  });
+
   it('salvar token com mapa já existente recarrega a página', async () => {
     const { map } = fakeMap();
     const reload = vi.fn();

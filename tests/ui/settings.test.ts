@@ -96,6 +96,15 @@ describe('renderSettings', () => {
     expect(getToken()).toBeNull();
     expect(onSaved).not.toHaveBeenCalled();
   });
+  it('apagar o token já salvo não é permitido (erro, nada muda)', () => {
+    setToken('pk.salvo');
+    const { el, input, onSaved } = setup();
+    input.value = '';
+    (el.querySelector('[data-action="salvar"]') as HTMLButtonElement).click();
+    expect(el.textContent).toContain(t.erroTokenFormato);
+    expect(getToken()).toBe('pk.salvo');
+    expect(onSaved).not.toHaveBeenCalled();
+  });
   it('passo a passo da chave do Google usa o endereço deste app', () => {
     const { el } = setup();
     expect(el.textContent).toContain(`${location.origin}/*`);

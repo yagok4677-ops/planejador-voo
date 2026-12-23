@@ -1,3 +1,4 @@
+import { GOOGLE_LAYER_ID } from './googleSatellite';
 import type { Map as MapboxMap } from 'mapbox-gl';
 import { PROBE_ZOOM, groupForViews, pointKey, viewSpanDeg } from '../export/terrainPlan';
 import type { LngLat } from '../mission/types';
@@ -50,6 +51,11 @@ export async function probeTerrain(map: MapboxMap, points: LngLat[], signal?: Ab
   if (groups.length > MAX_VIEWS) return { samples, zoom: null };
 
   const saved = { center: map.getCenter(), zoom: map.getZoom(), bearing: map.getBearing(), pitch: map.getPitch() };
+  // a foto do Google não entra na leitura: esconder evita esperar ladrilhos dela (e gastar cota) a cada vista
+  const googleVisibility: unknown = map.getLayer(GOOGLE_LAYER_ID)
+    ? (map.getLayoutProperty(GOOGLE_LAYER_ID, 'visibility') ?? 'visible')
+    : null;
+  if (googleVisibility !== null) map.setLayoutProperty(GOOGLE_LAYER_ID, 'visibility', 'none');
   let minZoom = Infinity;
   try {
     for (const g of groups) {
@@ -65,6 +71,9 @@ export async function probeTerrain(map: MapboxMap, points: LngLat[], signal?: Ab
     }
   } finally {
     map.jumpTo(saved);
+    if (googleVisibility !== null && map.getLayer(GOOGLE_LAYER_ID)) {
+      map.setLayoutProperty(GOOGLE_LAYER_ID, 'visibility', googleVisibility === 'none' ? 'none' : 'visible');
+    }
   }
   return { samples, zoom: Number.isFinite(minZoom) ? minZoom : null };
 }
