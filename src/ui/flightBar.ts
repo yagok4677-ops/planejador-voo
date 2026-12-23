@@ -388,8 +388,7 @@ export function renderFlightBar(container: HTMLElement, store: MissionStore, dep
     small.textContent = hint;
     b.append(strong, small);
     b.addEventListener('click', () => {
-      menu.hidden = true;
-      share.setAttribute('aria-expanded', 'false');
+      setMenu(false);
       fn();
     });
     return b;
@@ -402,10 +401,17 @@ export function renderFlightBar(container: HTMLElement, store: MissionStore, dep
       });
     }),
   );
-  const share = btn(`↗ ${t.barraCompartilhar}`, () => {
-    menu.hidden = !menu.hidden;
-    share.setAttribute('aria-expanded', String(!menu.hidden));
-  }, 'resumo-botao');
+  const setMenu = (open: boolean): void => {
+    menu.hidden = !open;
+    share.setAttribute('aria-expanded', String(open));
+    // menu aberto: a faixa de baixo fica por cima de tudo (Prévia 3D, botões dos lados)
+    bottom.classList.toggle('menu-aberto', open);
+  };
+  const share = btn(`↗ ${t.barraCompartilhar}`, () => setMenu(Boolean(menu.hidden)), 'resumo-botao');
+  // tocar fora do menu fecha
+  document.addEventListener('pointerdown', (e) => {
+    if (!menu.hidden && !actions.contains(e.target as Node)) setMenu(false);
+  });
   share.dataset.action = 'compartilhar';
   share.setAttribute('aria-haspopup', 'menu');
   share.setAttribute('aria-expanded', 'false');

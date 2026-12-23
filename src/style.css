@@ -240,3 +240,4 @@ button[data-action="salvar"] { display: block; width: 100%; max-width: 360px; ma
 .resumo-avisos.pendente { border-color: #7a5a1a; background: #33270d; color: var(--warn); }
 /* prévia 3D ligada: o painel fica por cima das faixas e rola, para os avisos de altura nunca ficarem escondidos */
 .lado-direito { z-index: 25; max-height: calc(100% - 24px); overflow-y: auto; }
+.barra-resumo.menu-aberto { z-index: 40; }

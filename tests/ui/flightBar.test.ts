@@ -176,12 +176,27 @@ describe('tela de voo estilo Map Pilot', () => {
     expect(menu.hidden).toBe(true);
     share.click();
     expect(menu.hidden).toBe(false);
+    // menu aberto fica por cima da Prévia 3D
+    expect(el.querySelector('.barra-resumo')!.classList.contains('menu-aberto')).toBe(true);
     (el.querySelector('[data-action="compartilhar-kmz"]') as HTMLButtonElement).click();
     expect(onShareKmz).toHaveBeenCalledTimes(1);
     expect(menu.hidden).toBe(true);
     share.click();
     (el.querySelector('[data-action="compartilhar-missao"]') as HTMLButtonElement).click();
     expect(shareMission).toHaveBeenCalledWith(store.get());
+    expect(el.querySelector('.barra-resumo')!.classList.contains('menu-aberto')).toBe(false);
+  });
+
+  it('tocar fora fecha o menu Compartilhar', () => {
+    const el = document.createElement('div');
+    document.body.append(el);
+    renderFlightBar(el, createMissionStore(area()), {});
+    (el.querySelector('[data-action="compartilhar"]') as HTMLButtonElement).click();
+    const menu = el.querySelector('.compartilhar-menu') as HTMLElement;
+    expect(menu.hidden).toBe(false);
+    document.body.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    expect(menu.hidden).toBe(true);
+    el.remove();
   });
 
   it('Ajustes, Assistente e Avisos abrem o painel completo; Redesenhar apaga a área', () => {
