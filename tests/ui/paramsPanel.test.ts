@@ -140,7 +140,7 @@ describe('painel de parâmetros', () => {
     renderParamsPanel(el, store);
     const i = keys('speedMs', '1', '15');
     i.dispatchEvent(new Event('change'));
-    expect(store.get().params.speedMs).toBe(5);
+    expect(store.get().params.speedMs).toBe(4); // padrão da área: 4,0 m/s (fotos a cada 2 s)
     expect(i.classList.contains('invalido')).toBe(true);
   });
 
@@ -239,5 +239,19 @@ describe('painel de parâmetros', () => {
   it('sem geometria e sem decolagem: texto de "não marcada"', () => {
     renderParamsPanel(el, store);
     expect((el.querySelector('.decolagem .dica') as HTMLElement).textContent).toBe(t.decolagemNaoDefinida);
+  });
+  it('intervalo de fotos no DJI Fly (área/grade dupla): 2/3/5 s, padrão 2 s, com dica; some na órbita/waypoints', () => {
+    renderParamsPanel(el, store);
+    const sel = el.querySelector('select[data-field="photoIntervalS"]') as HTMLSelectElement;
+    expect([...sel.options].map((o) => o.textContent)).toEqual(['2 s', '3 s', '5 s']);
+    expect(sel.value).toBe('2');
+    expect(el.textContent).toContain(t.campoIntervaloFotos);
+    expect(el.textContent).toContain('2 s só funciona em 12 MP; em 50 MP use 5 s — A CONFIRMAR em campo');
+    sel.value = '5';
+    sel.dispatchEvent(new Event('change'));
+    expect(store.get().params.photoIntervalS).toBe(5);
+    expect((sel.closest('label') as HTMLElement).hidden).toBe(false);
+    store.update((m) => ({ ...m, mode: 'orbita' }));
+    expect((sel.closest('label') as HTMLElement).hidden).toBe(true);
   });
 });

@@ -25,7 +25,7 @@ describe('createMissionStore', () => {
     const cb = vi.fn();
     s.onMissionChange(cb);
     s.update((m) => ({ ...m, params: { ...m.params, speedMs: 3.5 } }));
-    expect(m0.params.speedMs).toBe(5);
+    expect(m0.params.speedMs).toBe(4); // padrão da área: 4,0 m/s (fotos a cada 2 s)
     expect(s.get().params.speedMs).toBe(3.5);
     expect(s.get().updatedAt).toBeGreaterThan(1);
     expect(cb).toHaveBeenCalledTimes(1);

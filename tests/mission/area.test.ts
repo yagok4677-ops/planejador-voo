@@ -15,9 +15,9 @@ function ok(r: ReturnType<typeof buildArea>) {
 }
 
 describe('defaultParams', () => {
-  test('área', () =>
+  test('área: velocidade padrão = min(5, distância entre fotos ÷ 2 s), para baixo em 0,1 (≈4,0 a 48 m/83 %); fotos a cada 2 s', () =>
     expect(defaultParams('area')).toEqual({
-      altitudeM: 48, frontOverlapPct: 83, sideOverlapPct: 75, angleDeg: 0, gimbalPitchDeg: -90, speedMs: 5, marginM: 0,
+      altitudeM: 48, frontOverlapPct: 83, sideOverlapPct: 75, angleDeg: 0, gimbalPitchDeg: -90, speedMs: 4, marginM: 0, photoIntervalS: 2,
     }));
   test('grade dupla usa gimbal -60', () => {
     expect(defaultParams('gradeDupla')).toEqual({ ...defaultParams('area'), gimbalPitchDeg: -60 });

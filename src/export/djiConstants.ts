@@ -76,6 +76,14 @@ export const FINISH_ACTION = 'goHome';
 export const EXIT_ON_RC_LOST = 'executeLostAction';
 export const EXECUTE_RC_LOST_ACTION = 'goBack';
 
+/**
+ * globalTransitionalSpeed (velocidade da ida até o 1º ponto e da retomada após interrupção [DJI-WL]) =
+ * min(velocidade da missão, 5 m/s). 5 m/s é o teto que o [FP] grava para o DJI Fly (min(speed, 5.0)) e que já voou
+ * em Mini 4/5 Pro. O modelo de tempo e a prévia usam a mesma velocidade na ida (src/mission/legs.ts transitSpeedMs).
+ * A CONFIRMAR com KMZ real do Mini 5 Pro.
+ */
+export const TRANSITIONAL_SPEED_MAX_MS = 5;
+
 /** Alturas relativas ao ponto de decolagem [DJI-WL] executeHeightMode / [DJI-TK] heightMode. [FP] usa no DJI Fly. A CONFIRMAR com KMZ real do Mini 5 Pro. */
 export const HEIGHT_MODE = 'relativeToStartPoint';
 
@@ -86,6 +94,13 @@ export const HEIGHT_MODE = 'relativeToStartPoint';
  * (ou sincronizada pela nuvem), o DJI Fly pode embaralhar a ordem dos pontos nesse modo — por isso os pontos vão
  * também no template.kml e o guia manda NÃO salvar/editar a missão no DJI Fly. A CONFIRMAR com KMZ real do Mini 5 Pro.
  */
+/*
+ * Placemarks do template.kml: gravamos os MESMOS blocos do waylines.wpml (com wpml:executeHeight), como o [FP]
+ * (dialeto da missão nativa do DJI Fly). A doc oficial do template.kml usa wpml:height / wpml:ellipsoidHeight /
+ * useGlobalHeight [DJI-TK]. Se o DJI Fly reconstruir a missão a partir do template.kml (ao salvar), as alturas
+ * PODEM sair diferentes — mais um motivo para NÃO editar nem salvar a missão no DJI Fly (guia + checklist).
+ * A CONFIRMAR com KMZ real do Mini 5 Pro.
+ */
 export const WAYPOINT_TURN_MODE = 'toPointAndStopWithDiscontinuityCurvature';
 export const USE_STRAIGHT_LINE = 1;
 
@@ -94,6 +109,11 @@ export const HEADING_FOLLOW = 'followWayline';
 export const HEADING_FIXED = 'smoothTransition';
 export const HEADING_PATH_MODE = 'followBadArc';
 
+/*
+ * rotateYaw: gravamos só wpml:aircraftHeading. wpml:aircraftPathMode (clockwise/counterClockwise) é listado na doc
+ * oficial apenas para M300/M350 [DJI-CE] e o app não sabe a direção atual do drone para escolher o giro mais curto;
+ * por isso fica de fora (o drone escolhe o sentido). LACUNA conhecida — A CONFIRMAR com KMZ real do Mini 5 Pro.
+ */
 /** Ações aceitas (nomes do [DJI-CE]). takePhoto/gimbalRotate/hover aparecem no [FP] para DJI Fly; rotateYaw/startRecord/stopRecord só na doc oficial. A CONFIRMAR com KMZ real do Mini 5 Pro. */
 export const ACTION_FUNCS = {
   foto: 'takePhoto',

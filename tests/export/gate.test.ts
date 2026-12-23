@@ -11,11 +11,12 @@ const ok = (over: Partial<GateInput> = {}): GateInput => ({
   warnings: [],
   budget: [],
   takeoffAuto: false,
-  photoIntervalS: null,
+  photoIntervalM: null,
+  cameraIntervalS: 2,
   ...over,
 });
 
-const BASE = ['formato', 'rth', 'bateria', 'pessoas', 'obstaculos', 'visada', 'naoSalvar'];
+const BASE = ['formato', 'rth', 'rthPredefinido', 'sinalPerdido', 'bateria', 'pessoas', 'obstaculos', 'visada', 'naoSalvar', 'decolagem'];
 const all = (g: ReturnType<typeof evaluateGate>): Set<string> => new Set([...g.confirmations, ...g.checklist].map((i) => i.id));
 
 const low: PreviewWarning = { kind: 'abaixoMin', part: 0, index: 3, aglM: 8, altitudeM: 20 };
@@ -114,10 +115,39 @@ describe('evaluateGate: itens condicionais do checklist', () => {
     const item = g.checklist.find((i) => i.id === 'decolagem');
     expect(item?.text).toBe(t.checkDecolagem);
     expect(item?.text).toContain('Confirmei que vou decolar do ponto marcado');
-    expect(canDownload(g, new Set(BASE))).toBe(false);
+    expect(canDownload(g, new Set(BASE.filter((id) => id !== 'decolagem')))).toBe(false);
   });
-  it('fotos por intervalo → item com o intervalo arredondado para baixo', () => {
-    const g = evaluateGate(ok({ photoIntervalS: 2.37 }));
-    expect(g.checklist.find((i) => i.id === 'intervaloFotos')?.text).toBe(t.checkIntervaloFotos('2,3'));
+  it('decolagem marcada pelo usuário → item com o texto de decolagem manual (sempre presente)', () => {
+    const g = evaluateGate(ok({ takeoffAuto: false }));
+    expect(g.checklist.find((i) => i.id === 'decolagem')?.text).toBe(t.checkDecolagemManual);
+    expect(t.checkDecolagemManual).toBe('Vou decolar exatamente do ponto marcado no mapa (as alturas contam a partir dele)');
+  });
+  it('itens de RTH predefinido e de perda de sinal', () => {
+    const g = evaluateGate(ok());
+    expect(g.checklist.find((i) => i.id === 'sinalPerdido')?.text).toBe('No DJI Fly, a ação ao perder sinal está em Retornar (RTH)');
+    expect(g.checklist.find((i) => i.id === 'rthPredefinido')?.text).toBe(
+      'No DJI Fly, o RTH avançado está em Predefinido (não Otimizado), com a altura de retorno acima dos obstáculos',
+    );
+  });
+  it('fotos por intervalo → item com o intervalo escolhido, exato', () => {
+    const g = evaluateGate(ok({ photoIntervalM: 8.16, cameraIntervalS: 2, speedMs: 4 }));
+    expect(g.blocks).toEqual([]);
+    expect(g.checklist.find((i) => i.id === 'intervaloFotos')?.text).toBe('Liguei no DJI Fly a foto por intervalo a cada 2 s');
+  });
+});
+
+describe('evaluateGate: velocidade x intervalo de fotos (bloqueia sempre)', () => {
+  it('5 m/s com fotos a cada 2 s e 8,16 m entre fotos → bloqueia citando 4,0 m/s', () => {
+    const g = evaluateGate(ok({ photoIntervalM: 8.16, cameraIntervalS: 2, speedMs: 5 }));
+    expect(g.blocks).toContain('Com fotos a cada 2 s, a velocidade máxima é 4,0 m/s para manter a sobreposição — reduza a velocidade.');
+    expect(canDownload(g, all(g))).toBe(false);
+  });
+  it('limite exato passa (tolerância 1e-9); um pouco acima bloqueia', () => {
+    expect(evaluateGate(ok({ photoIntervalM: 8, cameraIntervalS: 2, speedMs: 4 })).blocks).toEqual([]);
+    expect(evaluateGate(ok({ photoIntervalM: 8, cameraIntervalS: 2, speedMs: 4.0001 })).blocks.length).toBe(1);
+  });
+  it('fotos a cada 5 s a 48 m (8,16 m) → máximo 1,6 m/s', () => {
+    expect(evaluateGate(ok({ photoIntervalM: 8.16, cameraIntervalS: 5, speedMs: 1.6 })).blocks).toEqual([]);
+    expect(evaluateGate(ok({ photoIntervalM: 8.16, cameraIntervalS: 5, speedMs: 1.7 })).blocks).toEqual([t.bloqueioIntervaloFotos(5, '1,6')]);
   });
 });

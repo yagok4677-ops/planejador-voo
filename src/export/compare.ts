@@ -5,6 +5,7 @@ import type { FlightPath, MissionParams, WaypointAction } from '../mission/types
 import * as K from './djiConstants';
 import type { ParsedKmz, ParsedPoint } from './parseKmz';
 import { kmzActions, toWpmlAngle } from './wpml';
+import { transitSpeedMs } from '../mission/legs';
 
 /**
  * Compara o KMZ relido com o que a prévia mostra (mesmas partes de buildMission + splitPath).
@@ -96,7 +97,7 @@ export function compareToPreview(parsed: ParsedKmz, expected: ExpectedPart, maxS
   for (const [name, got, want] of cfg) if (got !== want) out.push(t.difConfig(name));
 
   const ts = g.globalTransitionalSpeed;
-  if (ts === null || !(ts > 0 && ts <= maxSpeedMs) || Math.abs(ts - expected.speedMs) > TOL.speedMs) out.push(t.difTransito(ts));
+  if (ts === null || !(ts > 0 && ts <= maxSpeedMs) || Math.abs(ts - transitSpeedMs(expected.speedMs)) > TOL.speedMs) out.push(t.difTransito(ts));
   for (const s of [g.autoFlightSpeed, g.templateAutoFlightSpeed]) {
     if (s === null || !(s > 0 && s <= maxSpeedMs) || Math.abs(s - expected.speedMs) > TOL.speedMs) {
       out.push(t.difVelocidadeGlobal(s));

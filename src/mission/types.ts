@@ -16,6 +16,8 @@ export interface MissionParams {
   gimbalPitchDeg: number;
   speedMs: number;
   marginM: number;
+  /** Área/Grade dupla: intervalo (s) da foto por intervalo ligada no DJI Fly (2, 3 ou 5). Ausente = 2 s. */
+  photoIntervalS?: number;
 }
 
 export interface Mission {

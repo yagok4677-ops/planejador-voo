@@ -54,19 +54,25 @@ async function start(app: HTMLElement): Promise<void> {
   const offline = renderOfflineBanner(shell.panel('mapa'));
   watchConnectivity((online) => offline.set(online));
   renderInstallHint(shell.panel('mapa'));
+  let probeLock: Promise<unknown> = Promise.resolve();
   // Exportar: a leitura do relevo precisa do mapa visível — troca para a aba Mapa durante a leitura e volta
   renderExportPanel(shell.panel('exportar'), store, {
-    probeTerrain: async (points) => {
-      const map = mapInstance;
-      if (!map) return null;
-      const { probeTerrain } = await import('./map/terrainProbe');
-      shell.select('mapa');
-      try {
-        map.resize();
-        return await probeTerrain(map, points);
-      } finally {
-        shell.select('exportar');
-      }
+    probeTerrain: (points, signal) => {
+      // trava: uma leitura por vez (cada uma mexe na câmera do mapa)
+      const next = probeLock.then(async () => {
+        const map = mapInstance;
+        if (!map || signal?.aborted) return null;
+        const { probeTerrain } = await import('./map/terrainProbe');
+        shell.select('mapa');
+        try {
+          map.resize();
+          return await probeTerrain(map, points, signal);
+        } finally {
+          shell.select('exportar');
+        }
+      });
+      probeLock = next.catch(() => null);
+      return next;
     },
   });
   const missions = renderMissionsPanel(shell.panel('missoes'), store, { onOpen: () => shell.select('mapa') });

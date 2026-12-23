@@ -91,6 +91,16 @@ describe('exportar/importar', () => {
     if (!r.ok) throw new Error(r.error);
     expect('takeoffAuto' in r.mission).toBe(false);
   });
+  test('photoIntervalS (opcional): 2/3/5 preservado; ausente continua ausente; outro valor → arquivo inválido', () => {
+    const r = importMissionJson(wrap({ params: { ...defaultParams('area'), photoIntervalS: 3 } }));
+    if (!r.ok) throw new Error(r.error);
+    expect(r.mission.params.photoIntervalS).toBe(3);
+    const { photoIntervalS: _x, ...semIntervalo } = defaultParams('area');
+    const r2 = importMissionJson(wrap({ params: semIntervalo }));
+    if (!r2.ok) throw new Error(r2.error);
+    expect('photoIntervalS' in r2.mission.params).toBe(false);
+    expect(importMissionJson(wrap({ params: { ...defaultParams('area'), photoIntervalS: 4 } }))).toEqual({ ok: false, error: t.erroArquivoInvalido });
+  });
   test('import com erro não altera o que está salvo', async () => {
     await saveMission(mk());
     const antes = await listMissions();

@@ -144,8 +144,8 @@ describe('painel de números', () => {
     expect(stat('terreno')).toBe(t.terrenoNaoConferida);
   });
   it('fotos rápidas demais (área): aviso, sem bloquear; velocidade menor some com o aviso; waypoints não avisa', () => {
-    expect(MINI5PRO.minPhotoIntervalS).toBe(2);
-    const m = area(100); // 48 m, 83% → ~8,2 m entre fotos; a 5 m/s ≈ 1,6 s
+    const a0 = area(100);
+    const m = { ...a0, params: { ...a0.params, speedMs: 5 } }; // 48 m, 83% → ~8,2 m entre fotos; a 5 m/s ≈ 1,6 s (intervalo escolhido: 2 s)
     const v = deriveView(m);
     if (!v.ok || v.photoIntervalS === null) throw new Error('esperava intervalo');
     expect(v.photoIntervalS).toBeLessThan(2);
@@ -166,5 +166,13 @@ describe('painel de números', () => {
       ],
     }));
     expect(wp.el.querySelector('.aviso-fotos')).toBeNull();
+  });
+
+  it('aviso de fotos usa o intervalo escolhido (5 s) e não o mínimo de 2 s', () => {
+    const m = area(100);
+    const { el } = setup({ ...m, params: { ...m.params, speedMs: 2, photoIntervalS: 5 } }); // 8,16 m / 2 m/s = 4,08 s < 5 s
+    expect(el.querySelector('.aviso-fotos')).not.toBeNull();
+    const ok = setup({ ...m, params: { ...m.params, speedMs: 1.6, photoIntervalS: 5 } });
+    expect(ok.el.querySelector('.aviso-fotos')).toBeNull();
   });
 });

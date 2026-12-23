@@ -1,5 +1,6 @@
 import { MINI5PRO } from '../drone/mini5pro';
 import { parseNumberPt, t } from '../i18n/pt';
+import { PHOTO_INTERVAL_OPTIONS_S, cameraIntervalS, isPhotoIntervalOption } from '../mission/photoInterval';
 import type { Mission, MissionMode, MissionParams } from '../mission/types';
 import { button, createField, numField, para, type Field } from './fields';
 import { fmtInput } from './format';
@@ -40,7 +41,7 @@ export function renderParamsPanel(el: HTMLElement, store: MissionStore, deps: Pa
   redraw.dataset.action = 'redesenhar';
 
   const rows: { field: Field; modes: MissionMode[] }[] = [];
-  const param = (key: keyof MissionParams, label: string, min: number, max: number, modes: MissionMode[]): Field => {
+  const param = (key: Exclude<keyof MissionParams, 'photoIntervalS'>, label: string, min: number, max: number, modes: MissionMode[]): Field => {
     const field = numField({
       name: key,
       label,
@@ -72,6 +73,28 @@ export function renderParamsPanel(el: HTMLElement, store: MissionStore, deps: Pa
   param('gimbalPitchDeg', t.campoCamera, -90, 0, ALL);
   param('speedMs', t.campoVelocidade, 0.5, MINI5PRO.missionMaxSpeedMs, ALL);
   param('marginM', t.campoMargem, 0, 200, AREA);
+
+  // Área/Grade dupla: intervalo da foto por intervalo no DJI Fly (o KMZ não dispara fotos por distância)
+  const photoLabel = document.createElement('label');
+  photoLabel.className = 'campo';
+  const photoSpan = document.createElement('span');
+  photoSpan.textContent = t.campoIntervaloFotos;
+  const photoSelect = document.createElement('select');
+  photoSelect.name = 'photoIntervalS';
+  photoSelect.dataset.field = 'photoIntervalS';
+  for (const s of PHOTO_INTERVAL_OPTIONS_S) {
+    const o = document.createElement('option');
+    o.value = String(s);
+    o.textContent = t.opcaoIntervaloFotos(s);
+    photoSelect.append(o);
+  }
+  photoSelect.addEventListener('change', () => {
+    const v = Number(photoSelect.value);
+    if (isPhotoIntervalOption(v)) store.update((m) => ({ ...m, params: { ...m.params, photoIntervalS: v } }));
+  });
+  const photoHint = document.createElement('small');
+  photoHint.textContent = t.dicaIntervaloFotos;
+  photoLabel.append(photoSpan, photoSelect, photoHint);
   orbitField(numField({ name: 'radiusM', label: t.campoRaio, min: 5, max: 2000, read: () => store.get().orbit?.radiusM ?? null, write: (v) => setOrbit({ radiusM: v }) }));
   orbitField(numField({ name: 'points', label: t.campoPontosAnel, min: 3, max: 360, integer: true, read: () => store.get().orbit?.points ?? null, write: (v) => setOrbit({ points: v }) }));
   orbitField(
@@ -127,7 +150,7 @@ export function renderParamsPanel(el: HTMLElement, store: MissionStore, deps: Pa
   autoBtn.dataset.action = 'decolagem-automatica';
   takeoffBox.append(takeoffStatus, gpsBtn, autoBtn, gpsMsg);
 
-  el.append(hint, redraw, ...rows.map((r) => r.field.label), takeoffBox);
+  el.append(hint, redraw, ...rows.map((r) => r.field.label), photoLabel, takeoffBox);
   // o aviso de 120 m fica logo abaixo do campo Altura
   alt.label.after(warn120);
 
@@ -139,6 +162,8 @@ export function renderParamsPanel(el: HTMLElement, store: MissionStore, deps: Pa
     const orbitOff = m.mode === 'orbita' && !m.orbit;
     for (const { field, modes } of rows) if (modes.length === 1 && modes[0] === 'orbita') field.input.disabled = orbitOff;
     altHint.hidden = m.mode !== 'waypoints';
+    photoLabel.hidden = !AREA.includes(m.mode);
+    photoSelect.value = String(cameraIntervalS(m.params));
     const highest = Math.max(m.params.altitudeM, ...(m.mode === 'orbita' && m.orbit ? m.orbit.extraRingAltitudesM : []));
     warn120.hidden = !(highest > MINI5PRO.maxAltitudeM);
     hint.textContent = AREA.includes(m.mode) ? t.dicaArea : m.mode === 'waypoints' ? t.dicaWaypoints : orbitOff ? t.dicaOrbitaSemCentro : '';

@@ -95,4 +95,22 @@ describe('prepareExport', () => {
     expect(plan.gate.blocks).toEqual([]);
     expect(plan.gate.confirmations.some((c) => c.id === 'acimaMax:p0:i2')).toBe(true);
   });
+
+  it('área padrão (4,0 m/s, fotos a cada 2 s) exporta sem bloqueio', async () => {
+    const plan = await prepareExport(missionOf('area'), LIMITS, flat, { nowMs: NOW });
+    expect(plan.gate.blocks).toEqual([]);
+    expect(plan.gate.checklist.find((c) => c.id === 'intervaloFotos')?.text).toBe(t.checkIntervaloFotos(2));
+  });
+  it('área a 5 m/s com fotos a cada 2 s → bloqueia citando 4,0 m/s, sem arquivos', async () => {
+    const m = missionOf('area');
+    const plan = await prepareExport({ ...m, params: { ...m.params, speedMs: 5 } }, LIMITS, flat, { nowMs: NOW });
+    expect(plan.gate.blocks).toContain(t.bloqueioIntervaloFotos(2, '4,0'));
+    expect(plan.files).toEqual([]);
+  });
+  it('fotos a cada 5 s a 48 m: 1,6 m/s passa, 1,7 m/s bloqueia', async () => {
+    const m = missionOf('gradeDupla');
+    const at = (speedMs: number) => prepareExport({ ...m, params: { ...m.params, speedMs, photoIntervalS: 5 } }, LIMITS, flat, { nowMs: NOW });
+    expect((await at(1.6)).gate.blocks).toEqual([]);
+    expect((await at(1.7)).gate.blocks).toEqual([t.bloqueioIntervaloFotos(5, '1,6')]);
+  });
 });

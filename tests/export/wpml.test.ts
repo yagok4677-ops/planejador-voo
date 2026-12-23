@@ -96,9 +96,9 @@ describe('estrutura do KMZ', () => {
     const { bytes, part } = await kmzOf(m);
     const f = await files(bytes);
     for (const xml of Object.values(f)) expect(xml.match(/<Placemark>/g)).toHaveLength(part.points.length);
-    expect(f['wpmz/waylines.wpml']).toContain(`<wpml:globalTransitionalSpeed>${m.params.speedMs}</wpml:globalTransitionalSpeed>`);
+    expect(f['wpmz/waylines.wpml']).toContain(`<wpml:globalTransitionalSpeed>${Math.min(m.params.speedMs, 5)}</wpml:globalTransitionalSpeed>`);
     const parsed = await parseKmz(bytes);
-    expect(parsed.globals.globalTransitionalSpeed).toBe(m.params.speedMs);
+    expect(parsed.globals.globalTransitionalSpeed).toBe(Math.min(m.params.speedMs, 5));
     expect(parsed.points.every((p) => p.speedMs === m.params.speedMs)).toBe(true);
   });
 
@@ -205,6 +205,12 @@ describe('mutação: o arquivo adulterado gera diferença', () => {
     });
     expect(d.some((s) => s.includes('velocidade'))).toBe(true);
   });
+  it('velocidade de trânsito diferente de min(velocidade, 5)', async () => {
+    const d = await diffs((f) => {
+      f[WL] = f[WL].replace(/<wpml:globalTransitionalSpeed>[\d.]+</, '<wpml:globalTransitionalSpeed>4.5<');
+    });
+    expect(d.some((s) => s.includes('trânsito'))).toBe(true);
+  });
   it('velocidade de trânsito acima de 10 m/s', async () => {
     const d = await diffs((f) => {
       f[WL] = f[WL].replace(/<wpml:globalTransitionalSpeed>[\d.]+</, '<wpml:globalTransitionalSpeed>15<');
@@ -282,5 +288,31 @@ describe('parseKmz', () => {
       { type: 'esperar', value: 3 },
       { type: 'girar', value: -90 },
     ]);
+  });
+});
+
+describe('XML literal (sem o leitor do app)', () => {
+  it('missão de 2 pontos: coordenadas, altura, modo de altura e velocidades exatamente como esperado', async () => {
+    const part: FlightPath = {
+      photoIntervalM: null,
+      points: [
+        { pos: [-44.123456789, -2.5], altitudeM: 48.25, headingDeg: null, gimbalPitchDeg: -90, actions: [] },
+        { pos: [-44.1, -2.49], altitudeM: 60, headingDeg: null, gimbalPitchDeg: -90, actions: [{ type: 'foto' }] },
+      ],
+    };
+    const params = { ...missionOf('waypoints').params, speedMs: 7.5 };
+    const f = await files(await buildKmz(part, [-44.12, -2.5], params, LIMITS, OPTS));
+    const w = f['wpmz/waylines.wpml'];
+    const coords = [...w.matchAll(/<coordinates>\s*([^<]*?)\s*<\/coordinates>/g)].map((x) => x[1]);
+    expect(coords).toEqual(['-44.12345679,-2.50000000', '-44.10000000,-2.49000000']);
+    expect([...w.matchAll(/<wpml:executeHeight>([^<]*)</g)].map((x) => x[1])).toEqual(['48.25', '60']);
+    expect([...w.matchAll(/<wpml:waypointSpeed>([^<]*)</g)].map((x) => x[1])).toEqual(['7.5', '7.5']);
+    expect(w).toContain('<wpml:executeHeightMode>relativeToStartPoint</wpml:executeHeightMode>');
+    expect(w).toContain('<wpml:autoFlightSpeed>7.5</wpml:autoFlightSpeed>');
+    expect(w).toContain('<wpml:globalTransitionalSpeed>5</wpml:globalTransitionalSpeed>');
+    expect(w).toContain('<wpml:index>0</wpml:index>');
+    expect(w).toContain('<wpml:index>1</wpml:index>');
+    expect(w.match(/<wpml:actionActuatorFunc>takePhoto<\/wpml:actionActuatorFunc>/g)).toHaveLength(1);
+    expect(f['wpmz/template.kml']).toContain('<wpml:heightMode>relativeToStartPoint</wpml:heightMode>');
   });
 });

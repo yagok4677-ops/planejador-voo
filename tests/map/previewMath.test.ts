@@ -12,6 +12,7 @@ import {
   warningText,
 } from '../../src/map/previewMath';
 import { t } from '../../src/i18n/pt';
+import { partSeconds } from '../../src/mission/legs';
 import type { FlightPath, FlightPoint, LngLat, Mission } from '../../src/mission/types';
 import { deriveView } from '../../src/ui/derive';
 import { newMission } from '../../src/ui/state';
@@ -407,5 +408,13 @@ describe('acima de 120 m sobre o terreno (decolagem no alto do morro)', () => {
   test('texto arredonda para o lado pior; altura inválida', () => {
     expect(warningText({ kind: 'acimaMaxSolo', part: 0, index: 6, aglM: 149.2, altitudeM: 100 })).toBe('Parte 1, ponto 7: 150 m acima do terreno (limite 120 m)');
     expect(warningText({ kind: 'acimaMaxSolo', part: 0, index: 0, aglM: NaN, altitudeM: NaN })).toBe('Parte 1, ponto 1: altura inválida');
+  });
+  test('prévia e tempo da parte iguais também acima de 5 m/s (ida na velocidade de trânsito)', () => {
+    const tk: LngLat = [-44.2, -2.552];
+    const part = { points: [
+      { pos: [-44.2, -2.55] as LngLat, altitudeM: 48, headingDeg: null, gimbalPitchDeg: -90, actions: [] },
+      { pos: [-44.197, -2.55] as LngLat, altitudeM: 48, headingDeg: null, gimbalPitchDeg: -90, actions: [] },
+    ], photoIntervalM: null };
+    expect(pathDurationSec(fullTrack([part], tk, 0), 8, 3)).toBeCloseTo(partSeconds(part, 8, 3, tk), 6);
   });
 });

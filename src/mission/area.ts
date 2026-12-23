@@ -1,6 +1,7 @@
 import { area as turfArea, buffer, kinks, polygon as turfPolygon } from '@turf/turf';
 import { footprintM, lineSpacingM, photoSpacingM } from '../calc/photogrammetry';
 import { t } from '../i18n/pt';
+import { DEFAULT_PHOTO_INTERVAL_S, defaultAreaSpeedMs } from './photoInterval';
 import type { BuildResult, FlightPoint, LngLat, MissionMode, MissionParams } from './types';
 
 const R = 6371008.8;
@@ -8,15 +9,20 @@ const RAD = Math.PI / 180;
 
 export function defaultParams(mode: MissionMode): MissionParams {
   const gimbalPitchDeg = mode === 'gradeDupla' ? -60 : mode === 'orbita' ? -30 : -90;
-  return {
-    altitudeM: mode === 'orbita' ? 40 : 48,
-    frontOverlapPct: 83,
+  const altitudeM = mode === 'orbita' ? 40 : 48;
+  const frontOverlapPct = 83;
+  const base: MissionParams = {
+    altitudeM,
+    frontOverlapPct,
     sideOverlapPct: 75,
     angleDeg: 0,
     gimbalPitchDeg,
     speedMs: mode === 'orbita' ? 3 : 5,
     marginM: 0,
   };
+  if (mode !== 'area' && mode !== 'gradeDupla') return base;
+  // fotos por intervalo no DJI Fly (2 s): velocidade que mantém a sobreposição
+  return { ...base, speedMs: defaultAreaSpeedMs(altitudeM, frontOverlapPct), photoIntervalS: DEFAULT_PHOTO_INTERVAL_S };
 }
 
 type XY = [number, number];

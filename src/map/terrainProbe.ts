@@ -33,7 +33,12 @@ function waitIdle(map: MapboxMap, timeoutMs: number): Promise<boolean> {
   });
 }
 
-export async function probeTerrain(map: MapboxMap, points: LngLat[]): Promise<TerrainProbe> {
+/**
+ * `zoom` devolvido = zoom da CÂMERA em cada leitura (mínimo entre as janelas), não o nível dos blocos de relevo
+ * realmente baixados (o Mapbox pode usar um bloco mais grosseiro enquanto o fino não chega; o 'idle' reduz isso,
+ * mas não prova). `signal` abortado → para de ler e devolve a câmera; o resultado é descartado pelo painel.
+ */
+export async function probeTerrain(map: MapboxMap, points: LngLat[], signal?: AbortSignal): Promise<TerrainProbe> {
   const samples = new Map<string, number | null>();
   const container = map.getContainer();
   const w = container.clientWidth;
@@ -48,6 +53,7 @@ export async function probeTerrain(map: MapboxMap, points: LngLat[]): Promise<Te
   let minZoom = Infinity;
   try {
     for (const g of groups) {
+      if (signal?.aborted) return { samples: new Map(), zoom: null };
       map.jumpTo({ center: g.center, zoom: PROBE_ZOOM, bearing: 0, pitch: 0 });
       const idle = await waitIdle(map, IDLE_TIMEOUT_MS);
       if (!idle) continue; // relevo não carregou a tempo: pontos ficam sem cota (bloqueia)

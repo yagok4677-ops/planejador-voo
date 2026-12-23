@@ -1,4 +1,4 @@
-import { MINI5PRO } from '../drone/mini5pro';
+import { cameraIntervalS } from '../mission/photoInterval';
 import { t } from '../i18n/pt';
 import { deriveView, type FlightLimits } from './derive';
 import { groundSignature, groundStatus, type GroundCheck } from './groundCheck';
@@ -79,7 +79,8 @@ export function renderStatsPanel(el: HTMLElement, store: MissionStore, deps: Sta
       p.textContent = t.avisoDecolagemLonge(fmtLength(v.takeoffFarM));
       el.append(p);
     }
-    if (v.photoIntervalS !== null && v.photoIntervalS < MINI5PRO.minPhotoIntervalS) {
+    // intervalo escolhido para a foto por intervalo do DJI Fly (o download bloqueia; aqui só avisa)
+    if (v.photoIntervalS !== null && v.photoIntervalS < cameraIntervalS(store.get().params) - 1e-9) {
       // só aviso: não bloqueia
       const p = document.createElement('p');
       p.className = 'aviso aviso-fotos';

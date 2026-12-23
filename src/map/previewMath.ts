@@ -1,7 +1,7 @@
 import { distance } from '@turf/turf';
 import { MINI5PRO } from '../drone/mini5pro';
 import { t } from '../i18n/pt';
-import { segmentSeconds } from '../mission/legs';
+import { segmentSeconds, transitSpeedMs } from '../mission/legs';
 import { aboveMaxOverGround, heightWarnings } from '../mission/safety';
 import type { FlightPath, LngLat } from '../mission/types';
 
@@ -102,7 +102,10 @@ function timeline(points: readonly TrackPoint[], speedMs: number, climbMs: numbe
   };
   for (let i = 1; i < points.length; i++) {
     const h = distance(points[i - 1].pos, points[i].pos, { units: 'meters' });
-    const sec = segmentSeconds(h, points[i].absAltM - points[i - 1].absAltM, speedMs, climbMs);
+    // ida até o 1º ponto (trecho que sai do topo da subida na decolagem) na velocidade de trânsito do KMZ (legs.ts)
+    const prev = points[i - 1] as Partial<FullTrackPoint>;
+    const speed = prev.leg === 'ida' && (points[i] as Partial<FullTrackPoint>).leg !== 'ida' ? transitSpeedMs(speedMs) : speedMs;
+    const sec = segmentSeconds(h, points[i].absAltM - points[i - 1].absAltM, speed, climbMs);
     move.push(move[i - 1] + (Number.isFinite(sec) ? sec : 0));
     waitBefore.push(waitBefore[i - 1] + w(i - 1));
   }

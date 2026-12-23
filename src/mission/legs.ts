@@ -1,4 +1,5 @@
 import { distance } from '@turf/turf';
+import { TRANSITIONAL_SPEED_MAX_MS } from '../export/djiConstants';
 import type { FlightPath, LngLat, WaypointAction } from './types';
 
 /**
@@ -39,11 +40,22 @@ export function routeSeconds(points: readonly TimedPoint[], speedMs: number, cli
   return s;
 }
 
-/** Ida e volta da decolagem: subida vertical + reto até `first`; reto de `last` até cima da decolagem + descida. */
+/**
+ * Velocidade da ida até o 1º ponto = globalTransitionalSpeed do KMZ: a da missão, no máximo
+ * TRANSITIONAL_SPEED_MAX_MS (5 m/s, ver djiConstants). Usada aqui e na prévia (previewMath).
+ */
+export function transitSpeedMs(speedMs: number): number {
+  return Math.min(speedMs, TRANSITIONAL_SPEED_MAX_MS);
+}
+
+/**
+ * Ida e volta da decolagem: subida vertical + reto até `first` (velocidade de trânsito); reto de `last` até cima da
+ * decolagem (velocidade da missão) + descida.
+ */
 export function takeoffLegsSeconds(takeoff: LngLat, first: TimedPoint, last: TimedPoint, speedMs: number, climbMs: number): number {
   return (
     segmentSeconds(0, first.altitudeM, speedMs, climbMs) +
-    segmentSeconds(hM(takeoff, first.pos), 0, speedMs, climbMs) +
+    segmentSeconds(hM(takeoff, first.pos), 0, transitSpeedMs(speedMs), climbMs) +
     segmentSeconds(hM(last.pos, takeoff), 0, speedMs, climbMs) +
     segmentSeconds(0, last.altitudeM, speedMs, climbMs)
   );

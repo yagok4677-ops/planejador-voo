@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { partSeconds, routeSeconds, segmentSeconds, takeoffLegsSeconds } from '../../src/mission/legs';
+import { partSeconds, routeSeconds, segmentSeconds, takeoffLegsSeconds, transitSpeedMs } from '../../src/mission/legs';
 import { MINI5PRO } from '../../src/drone/mini5pro';
 import { distM } from '../helpers/geo';
 import type { FlightPath, FlightPoint, LngLat } from '../../src/mission/types';
@@ -52,6 +52,13 @@ describe('routeSeconds / takeoffLegsSeconds / partSeconds', () => {
     const route = distM(at(0), at(300)) / 5;
     expect(partSeconds(part, 5, 3, tk)).toBeCloseTo(route + 48 / 3 + distM(tk, at(0)) / 5 + distM(at(300), tk) / 5 + 48 / 3, 6);
     expect(partSeconds(part, 5, 3, null)).toBeCloseTo(route, 6);
+  });
+  test('ida até o 1º ponto na velocidade de trânsito do KMZ (no máx. 5 m/s); a volta na da missão', () => {
+    const tk = at(-150);
+    const s = takeoffLegsSeconds(tk, pt(0, 48), pt(300, 60), 8, 3);
+    expect(s).toBeCloseTo(48 / 3 + distM(tk, at(0)) / 5 + distM(at(300), tk) / 8 + 60 / 3, 6);
+    expect(transitSpeedMs(8)).toBe(5);
+    expect(transitSpeedMs(3)).toBe(3);
   });
   test('parte vazia → 0', () => {
     expect(partSeconds(path(), 5, 3, c)).toBe(0);

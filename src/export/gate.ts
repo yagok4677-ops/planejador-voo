@@ -1,6 +1,7 @@
 import { MINI5PRO } from '../drone/mini5pro';
 import { t } from '../i18n/pt';
 import { warningText, type PreviewWarning } from '../map/previewMath';
+import { maxSpeedForPhotosMs } from '../mission/photoInterval';
 
 /**
  * Regras de bloqueio da exportação (puras). Três listas:
@@ -32,8 +33,10 @@ export interface GateInput {
   /** partBudgetWarnings. */
   budget: { part: number; minutes: number }[];
   takeoffAuto: boolean;
-  /** Segundos entre fotos por distância (Área/Grade dupla) ou null. */
-  photoIntervalS: number | null;
+  /** Distância entre fotos (m) de Área/Grade dupla, ou null (fotos só por ação). */
+  photoIntervalM: number | null;
+  /** Intervalo (s) da foto por intervalo escolhido para o DJI Fly. */
+  cameraIntervalS: number;
 }
 
 export interface GateItem {
@@ -75,6 +78,13 @@ export function evaluateGate(
     }
   });
 
+  // fotos por intervalo no DJI Fly: acima de distância ÷ intervalo a sobreposição frontal não é mantida
+  const photosM = input.photoIntervalM;
+  if (photosM !== null && Number.isFinite(input.speedMs)) {
+    const max = maxSpeedForPhotosMs(photosM, input.cameraIntervalS);
+    if (!(input.speedMs <= max + 1e-9)) blocks.push(t.bloqueioIntervaloFotos(input.cameraIntervalS, fmt1(Math.floor(max * 10 + 1e-9) / 10)));
+  }
+
   let unknownTerrain = false;
   for (const w of input.warnings) {
     if (w.kind === 'semRelevo') {
@@ -92,17 +102,17 @@ export function evaluateGate(
   const checklist: GateItem[] = [
     { id: 'formato', text: t.checkFormato },
     { id: 'rth', text: t.checkRth },
+    { id: 'rthPredefinido', text: t.checkRthPredefinido },
+    { id: 'sinalPerdido', text: t.checkSinalPerdido },
     { id: 'bateria', text: t.checkBateria },
     { id: 'pessoas', text: t.checkPessoas },
     { id: 'obstaculos', text: t.checkObstaculos },
     { id: 'visada', text: t.checkVisada },
     { id: 'naoSalvar', text: t.checkNaoSalvar },
   ];
-  if (input.takeoffAuto) checklist.push({ id: 'decolagem', text: t.checkDecolagem });
-  if (input.photoIntervalS !== null && Number.isFinite(input.photoIntervalS)) {
-    // para baixo: nunca sugerir um intervalo maior que o necessário (fotos com menos sobreposição)
-    checklist.push({ id: 'intervaloFotos', text: t.checkIntervaloFotos(fmt1(Math.floor(input.photoIntervalS * 10) / 10)) });
-  }
+  // ponto de decolagem: sempre (as alturas contam a partir dele)
+  checklist.push({ id: 'decolagem', text: input.takeoffAuto ? t.checkDecolagem : t.checkDecolagemManual });
+  if (photosM !== null) checklist.push({ id: 'intervaloFotos', text: t.checkIntervaloFotos(input.cameraIntervalS) });
   return { blocks, confirmations, checklist };
 }
 

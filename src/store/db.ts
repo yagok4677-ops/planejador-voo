@@ -1,5 +1,6 @@
 import { createStore, del, entries, set, type UseStore } from 'idb-keyval';
 import { t } from '../i18n/pt';
+import { isPhotoIntervalOption } from '../mission/photoInterval';
 import type { ActionType, LngLat, Mission, MissionMode, MissionParams, WaypointAction } from '../mission/types';
 
 let store: UseStore | null = null;
@@ -69,6 +70,10 @@ function params(v: unknown): MissionParams | null {
     const x = v[k];
     if (!isNum(x)) return null;
     out[k] = x;
+  }
+  if (v.photoIntervalS !== undefined) {
+    if (!isPhotoIntervalOption(v.photoIntervalS)) return null;
+    out.photoIntervalS = v.photoIntervalS;
   }
   return out;
 }

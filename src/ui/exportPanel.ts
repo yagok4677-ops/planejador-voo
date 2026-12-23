@@ -19,8 +19,11 @@ export interface TerrainProbe {
 
 export interface ExportPanelDeps {
   getLimits?: () => FlightLimits;
-  /** Lê as cotas do relevo nas posições pedidas (ausente = sem mapa). */
-  probeTerrain?: (points: LngLat[]) => Promise<TerrainProbe | null>;
+  /**
+   * Lê as cotas do relevo nas posições pedidas (ausente = sem mapa). O painel chama uma por vez; `signal` é abortado
+   * quando a missão muda (a leitura deve parar e devolver a câmera).
+   */
+  probeTerrain?: (points: LngLat[], signal?: AbortSignal) => Promise<TerrainProbe | null>;
   now?: () => number;
   download?: (name: string, bytes: Uint8Array) => void;
 }
@@ -94,24 +97,38 @@ export function renderExportPanel(el: HTMLElement, store: MissionStore, deps: Ex
   el.append(heading(t.tituloExportar, 'h2'), banner, conferir, status, result, guide());
 
   let runId = 0;
+  /** Conferência em andamento (id) ou 0. */
+  let activeRun = 0;
   let hadResult = false;
+  /** Leitura de relevo em andamento: só uma por vez (ela mexe na câmera do mapa). */
+  let probing: Promise<unknown> | null = null;
+  let abortProbe: AbortController | null = null;
 
+  const syncButton = (): void => {
+    conferir.disabled = probing !== null || activeRun !== 0;
+  };
+
+  /** Missão/configurações mudaram: descarta o resultado (e a conferência em andamento) e aborta a leitura. */
   function invalidate(): void {
-    const running = conferir.disabled;
+    const running = activeRun !== 0;
     runId++;
-    conferir.disabled = false;
+    activeRun = 0;
+    abortProbe?.abort();
     if (hadResult || running) {
       result.textContent = '';
       status.textContent = t.exportarMissaoMudou;
       hadResult = false;
     }
+    syncButton(); // "Conferir" só volta quando a leitura abortada terminar
   }
   store.onMissionChange(invalidate);
   onFlightSettingsChange(invalidate);
 
   async function run(): Promise<void> {
+    if (probing !== null || activeRun !== 0) return;
     const id = ++runId;
-    conferir.disabled = true;
+    activeRun = id;
+    syncButton();
     result.textContent = '';
     hadResult = false;
     status.textContent = t.conferindo;
@@ -122,8 +139,18 @@ export function renderExportPanel(el: HTMLElement, store: MissionStore, deps: Ex
     try {
       const pp = planParts(m, limits);
       if (pp.ok && m.takeoff && deps.probeTerrain) {
-        const probe = await deps.probeTerrain(terrainQueryPoints(pp.parts, m.takeoff));
-        if (id !== runId) return;
+        const ac = new AbortController();
+        abortProbe = ac;
+        const pending = deps.probeTerrain(terrainQueryPoints(pp.parts, m.takeoff), ac.signal);
+        probing = pending;
+        let probe: TerrainProbe | null;
+        try {
+          probe = await pending;
+        } finally {
+          probing = null;
+          if (abortProbe === ac) abortProbe = null;
+        }
+        if (id !== runId || ac.signal.aborted) return;
         if (probe && probe.zoom !== null && probe.zoom >= PROBE_MIN_ZOOM) {
           ground = elevationLookup(probe.samples);
           note = t.relevoConferidoZoom(String(Math.floor(probe.zoom)));
@@ -137,9 +164,10 @@ export function renderExportPanel(el: HTMLElement, store: MissionStore, deps: Ex
       render(plan, note);
     } catch (e) {
       if (id !== runId) return;
-      status.textContent = t.bloqueioArquivoErro(1, e instanceof Error ? e.message : String(e));
+      status.textContent = t.erroExportarInesperado(e instanceof Error ? e.message : String(e));
     } finally {
-      if (id === runId) conferir.disabled = false;
+      if (activeRun === id) activeRun = 0;
+      syncButton();
     }
   }
 

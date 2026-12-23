@@ -1,6 +1,7 @@
 import { MINI5PRO } from '../drone/mini5pro';
 import { previewWarnings, type PreviewWarning } from '../map/previewMath';
 import { buildMission } from '../mission/build';
+import { cameraIntervalS } from '../mission/photoInterval';
 import { partSeconds } from '../mission/legs';
 import { partBudgetWarnings } from '../mission/safety';
 import { splitPath } from '../mission/split';
@@ -90,7 +91,8 @@ export async function prepareExport(
     warnings,
     budget,
     takeoffAuto: m?.takeoffAuto === true,
-    photoIntervalS: photoIntervalM && Number.isFinite(speedMs) && speedMs > 0 ? photoIntervalM / speedMs : null,
+    photoIntervalM: photoIntervalM && Number.isFinite(photoIntervalM) ? photoIntervalM : null,
+    cameraIntervalS: cameraIntervalS(m?.params ?? {}),
   });
   // falha fechada: com qualquer bloqueio, nenhum arquivo fica disponível
   return { gate, files: gate.blocks.length === 0 ? files : [] };

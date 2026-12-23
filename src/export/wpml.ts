@@ -1,6 +1,7 @@
 import JSZip from 'jszip';
 import * as K from './djiConstants';
 import { escapeXml } from './xml';
+import { transitSpeedMs } from '../mission/legs';
 import type { FlightPath, FlightPoint, LngLat, MissionParams, WaypointAction } from '../mission/types';
 
 /**
@@ -164,7 +165,7 @@ function missionConfigXml(speedMs: number): string {
       <wpml:finishAction>${K.FINISH_ACTION}</wpml:finishAction>
       <wpml:exitOnRCLost>${K.EXIT_ON_RC_LOST}</wpml:exitOnRCLost>
       <wpml:executeRCLostAction>${K.EXECUTE_RC_LOST_ACTION}</wpml:executeRCLostAction>
-      <wpml:globalTransitionalSpeed>${fmt(speedMs, 2)}</wpml:globalTransitionalSpeed>
+      <wpml:globalTransitionalSpeed>${fmt(transitSpeedMs(speedMs), 2)}</wpml:globalTransitionalSpeed>
       <wpml:droneInfo>
         <wpml:droneEnumValue>${K.DRONE_ENUM_VALUE}</wpml:droneEnumValue>
         <wpml:droneSubEnumValue>${K.DRONE_SUB_ENUM_VALUE}</wpml:droneSubEnumValue>

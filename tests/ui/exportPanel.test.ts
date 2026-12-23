@@ -61,7 +61,7 @@ describe('painel Exportar', () => {
     const [b] = u.baixar();
     expect(b.textContent).toBe(t.botaoBaixarKmz('missao-parte-1.kmz'));
     expect(b.disabled).toBe(true);
-    expect(u.boxes().map((x) => x.dataset.item)).toEqual(['formato', 'rth', 'bateria', 'pessoas', 'obstaculos', 'visada', 'naoSalvar']);
+    expect(u.boxes().map((x) => x.dataset.item)).toEqual(['formato', 'rth', 'rthPredefinido', 'sinalPerdido', 'bateria', 'pessoas', 'obstaculos', 'visada', 'naoSalvar', 'decolagem']);
     b.click();
     expect(u.download).not.toHaveBeenCalled();
     u.checkAll();
@@ -169,5 +169,46 @@ describe('painel Exportar', () => {
     const names = u.baixar().map((b) => b.textContent);
     expect(names.length).toBeGreaterThan(1);
     names.forEach((n, i) => expect(n).toBe(t.botaoBaixarKmz(`missao-parte-${i + 1}.kmz`)));
+  });
+
+  it('uma leitura de relevo por vez: mudar a missão aborta a leitura e "Conferir" só volta quando ela termina', async () => {
+    let release: (() => void) | null = null;
+    let signal: AbortSignal | undefined;
+    const probe = vi.fn(
+      (points: LngLat[], s?: AbortSignal) =>
+        new Promise<{ samples: Map<string, number>; zoom: number }>((res) => {
+          signal = s;
+          release = () => res({ samples: new Map(points.map((p) => [pointKey(p), 0] as [string, number])), zoom: 14 });
+        }),
+    );
+    const u = setup(missionOf('waypoints'), { probeTerrain: probe });
+    const conferir = u.el.querySelector('[data-acao="conferir"]') as HTMLButtonElement;
+    conferir.click();
+    await vi.waitFor(() => expect(release).not.toBeNull());
+    expect(conferir.disabled).toBe(true);
+    conferir.click(); // desabilitado: não começa outra leitura
+    u.store.update((m) => ({ ...m, params: { ...m.params, speedMs: 4.5 } }));
+    expect(signal?.aborted).toBe(true);
+    expect(conferir.disabled).toBe(true); // a leitura antiga ainda mexe no mapa
+    conferir.click();
+    expect(probe).toHaveBeenCalledTimes(1);
+    release!();
+    await vi.waitFor(() => expect(conferir.disabled).toBe(false));
+    expect(u.baixar()).toHaveLength(0);
+    expect(u.el.textContent).toContain(t.exportarMissaoMudou);
+    // nova conferência funciona
+    release = null;
+    conferir.click();
+    await vi.waitFor(() => expect(release).not.toBeNull());
+    release!();
+    await vi.waitFor(() => expect(u.baixar()).toHaveLength(1));
+    expect(probe).toHaveBeenCalledTimes(2);
+  });
+
+  it('erro inesperado na leitura do relevo → mensagem genérica (não "Parte 1")', async () => {
+    const u = setup(missionOf('waypoints'), { probeTerrain: vi.fn(async () => { throw new Error('boom'); }) });
+    (u.el.querySelector('[data-acao="conferir"]') as HTMLButtonElement).click();
+    await vi.waitFor(() => expect(u.el.querySelector('.exportar-status')!.textContent).toBe(t.erroExportarInesperado('boom')));
+    expect((u.el.querySelector('[data-acao="conferir"]') as HTMLButtonElement).disabled).toBe(false);
   });
 });
